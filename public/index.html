@@ -21,11 +21,12 @@
 
       EXCEPTIONS — why each is present (delete the one you no longer need):
 
-        'wasm-unsafe-eval'  WebAssembly. @tensorflow/tfjs (WASM backend) and
-                            @imgly/background-removal (ONNX Runtime Web) both
-                            instantiate WebAssembly; the CSP permits that only via
-                            the 'wasm-unsafe-eval' token — the modern, WASM-scoped
-                            replacement for the far broader 'unsafe-eval'.
+        'wasm-unsafe-eval'  WebAssembly. The pose-detection engine (TensorFlow.js
+                            WASM backend) and the background-removal engine (Imgly
+                            ONNX Runtime Web) both instantiate WebAssembly; the CSP
+                            permits that only via the 'wasm-unsafe-eval' token — the
+                            modern, WASM-scoped replacement for the far broader
+                            'unsafe-eval'.
         'unsafe-inline'     Inline styles. react-native-web applies inline `style`
                             attributes to nearly every element and ships an inline
                             <style> reset; without 'unsafe-inline' the web UI fails
@@ -34,7 +35,8 @@
                             photo previews are served from blob: URLs; img-src and
                             connect-src must allow blob: for the studio +
                             background-removal flows.
-        'self' in worker-src  Web Workers. TF.js / @imgly may spawn blob: workers,
+        'self' in worker-src  Web Workers. The pose / background-removal engines
+                            may spawn blob: workers,
                             but expo-sqlite loads its worker from a same-origin
                             (Metro-bundled) URL, so worker-src needs BOTH 'self'
                             and blob:. Neither permits a cross-origin worker, so the
