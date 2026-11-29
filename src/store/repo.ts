@@ -1,6 +1,8 @@
 // Repository / CRUD layer over the SQLite store.
 // UI never touches db.ts directly — it only uses the exported `r`.
 import { getDb, initStore, type Item, type StoreItem, type NewStoreEntry, type BodyPhoto, type TryOn, type ItemCategory } from './db';
+// M9 #122: sanitise + length-limit free text at the store boundary before any DB write.
+import { validateItemName, validateColor, validateTags } from './validate';
 
 async function readyDb() {
    await initStore();
@@ -94,10 +96,14 @@ function build(): Repo {
          }
 
     async function insertItem(input: NewItem): Promise<Item> {
+      // M9 #122: validate + length-limit free text before touching the DB.
+      const name = validateItemName(input.name);
+      const color = validateColor(input.color);
+      const tags = input.tags !== undefined ? validateTags(input.tags) : undefined;
       const db = await readyDb();
       const res = await db.runAsync(
       'INSERT INTO items (type, name, color, tags, image_path, thumbnail_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [input.type, input.name, input.color, tagsToRow(input.tags ?? []), input.imagePath, input.thumbnailPath ?? null, nowIso()],
+      [input.type, name, color, tagsToRow(tags ?? []), input.imagePath, input.thumbnailPath ?? null, nowIso()],
       );
       const id = res.lastInsertRowId;
       const row = await db.getFirstAsync<ItemRow>('SELECT * FROM items WHERE id = ?', [id]);
@@ -106,12 +112,16 @@ function build(): Repo {
       }
 
    async function updateItem(id: number, patch: Partial<NewItem>): Promise<void> {
+      // M9 #122: validate + length-limit any patched free text before the write.
+      const name = patch.name !== undefined ? validateItemName(patch.name) : undefined;
+      const color = patch.color !== undefined ? validateColor(patch.color) : undefined;
+      const tags = patch.tags !== undefined ? validateTags(patch.tags) : undefined;
       const db = await readyDb();
       await db.withTransactionAsync(async () => {
-        if (patch.name !== undefined) await db.runAsync('UPDATE items SET name = ? WHERE id = ?', [patch.name, id]);
-        if (patch.color !== undefined) await db.runAsync('UPDATE items SET color = ? WHERE id = ?', [patch.color, id]);
+        if (name !== undefined) await db.runAsync('UPDATE items SET name = ? WHERE id = ?', [name, id]);
+        if (color !== undefined) await db.runAsync('UPDATE items SET color = ? WHERE id = ?', [color, id]);
         if (patch.type !== undefined) await db.runAsync('UPDATE items SET type = ? WHERE id = ?', [patch.type, id]);
-        if (patch.tags !== undefined) await db.runAsync('UPDATE items SET tags = ? WHERE id = ?', [tagsToRow(patch.tags), id]);
+        if (tags !== undefined) await db.runAsync('UPDATE items SET tags = ? WHERE id = ?', [tagsToRow(tags), id]);
         if (patch.thumbnailPath !== undefined) await db.runAsync('UPDATE items SET thumbnail_path = ? WHERE id = ?', [patch.thumbnailPath, id]);
         });
       }
