@@ -67,6 +67,19 @@
     "screenshots": "node scripts/screenshot-kit.mjs"
   },
   "private": true,
+  "overrides": {
+    "decode-uri-component": "0.5.1"
+  },
+  "auditIgnore": [
+    {
+      "ghsa": "GHSA-mrhx-c7xc-m3w5",
+      "package": "zod",
+      "severity": "high",
+      "accepted": "2026-11-29",
+      "via": "@imgly/background-removal (zod ^3.23.8), eslint-config-expo > zod-validation-error",
+      "reason": "Memory exhaustion (CWE-770) validating oversized constrained collections; fixed only in zod 4.6.6. The Expo 57 toolchain pins zod ^3 (via @imgly/background-removal@1.7.0 -> zod ^3.23.8, and via eslint-config-expo -> zod-validation-error). No non-breaking fix: forcing zod 4 is a breaking major for @imgly and the only npm-suggested path is a downgrade to @imgly 1.1.5. zod here validates only app/config objects, not untrusted network input, so real-world exploitability is low. Re-triage when the Expo SDK advances zod to a line shipping the fix. See docs/npm-audit-triage.md."
+    }
+  ],
   "allowScripts": {
     "fsevents": true,
     "unrs-resolver": true

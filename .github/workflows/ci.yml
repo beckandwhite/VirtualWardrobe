@@ -47,13 +47,75 @@ jobs:
             || echo "ok: no @tensorflow in native bundle"
           rm -rf dist-ios-check
 
-      - name: Audit production and development dependencies (advisory)
-        # Advisory, non-blocking: the Expo / React Native / jest toolchain carries
-        # deep transitive advisories with no non-breaking fix, so this reports but
-        # does not gate CI. Revisit when the toolchain is upgraded (tracked
-        # separately); flip continue-on-error back to blocking once clean.
-        continue-on-error: true
-        run: npm audit --audit-level=high
+      - name: "Audit deps: block untriaged high/critical (closes #124)"
+        # Triaged gate: runs `npm audit --json` and fails the build on any
+        # HIGH/CRITICAL advisory whose root GHSA is NOT listed in package.json
+        # "auditIgnore" (each entry carries a dated rationale + GHSA reference).
+        # Pure Expo/RN toolchain noise with no non-breaking fix is recorded there
+        # so it does not block; any NEW or un-triaged high/critical advisory does.
+        # Full triage + dispositions live in docs/npm-audit-triage.md.
+        continue-on-error: false
+        run: |
+          node <<'NODE'
+          const { execSync } = require('node:child_process');
+          const path = require('node:path');
+
+          let raw = '';
+          try {
+            raw = execSync('npm audit --json', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+          } catch (e) {
+            // `npm audit` exits non-zero when advisories exist; JSON is still on stdout.
+            raw = e && e.stdout ? e.stdout.toString() : '';
+          }
+
+          let audit;
+          try {
+            audit = JSON.parse(raw || '{}');
+          } catch {
+            console.error('audit gate: could not parse `npm audit --json` output');
+            process.exit(1);
+          }
+
+          const pkg = require(path.resolve(process.cwd(), 'package.json'));
+          const allow = new Set((pkg.auditIgnore || []).map((x) => x.ghsa));
+          const vulns = audit.vulnerabilities || {};
+
+          // Advisory detail lives on `via` entries in the v2 audit report: an object
+          // carries the advisory `url` (.../GHSA-xxxx); a string references another vuln
+          // node that must be followed. A `visited` guard prevents cycles.
+          function advisoryIds(info, visited, out) {
+            if (visited.has(info)) return out;
+            visited.add(info);
+            for (const v of info.via || []) {
+              if (typeof v === 'string') {
+                const ref = vulns[v];
+                if (ref) advisoryIds(ref, visited, out);
+              } else if (v && typeof v === 'object') {
+                out.add(v.url ? v.url.split('/').pop() : 'ghsa-source-' + v.source);
+              }
+            }
+            return out;
+          }
+
+          const untriaged = [];
+          for (const [name, info] of Object.entries(vulns)) {
+            if (info.severity !== 'high' && info.severity !== 'critical') continue;
+            const ids = new Set();
+            advisoryIds(info, new Set(), ids);
+            if (ids.size === 0) {
+              untriaged.push(name + ' [' + info.severity + '] (no advisory identity)');
+            } else if ([...ids].some((id) => !allow.has(id))) {
+              untriaged.push(name + ' [' + info.severity + '] ' + [...ids].join(', '));
+            }
+          }
+
+          if (untriaged.length > 0) {
+            console.error('UNTRIAGED high/critical advisories - fix the dependency or add a dated auditIgnore entry:');
+            for (const u of untriaged) console.error('  - ' + u);
+            process.exit(1);
+          }
+          console.log('audit ok: 0 untriaged high/critical (' + allow.size + ' GHSA allowlisted via package.json auditIgnore)');
+          NODE
 
   tests:
     name: Jest tests and coverage
