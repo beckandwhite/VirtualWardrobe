@@ -1,26 +1,31 @@
 import { useCallback, useEffect, useState } from 'react';
 import { r, type NewItem } from './repo';
 import type { Item } from './db';
+import type { AppError } from './result';
 
 // M1-2: hooks over the M0-3 repo so UI stays stateless w.r.t. persistence — await
 // the repo, then refresh local state. The screen never touches the db layer.
+//
+// M8 / #115: the repo now returns a `Result<T>` instead of throwing, so these
+// hooks branch on `.ok` — a failed read logs the typed `AppError` and surfaces
+// it as an `error` state rather than crashing (the gap behind #66).
 
 // Load + refresh the full list of wardrobe items.
 export function useItems() {
    const [items, setItems] = useState<Item[]>([]);
    const [loading, setLoading] = useState(true);
-   const [error, setError] = useState<unknown>(null);
+   const [error, setError] = useState<AppError | null>(null);
 
    const load = useCallback(async () => {
-      try {
-         const list = await r.listItems();
-         setItems(list);
+      const res = await r.listItems();
+      if (res.ok) {
+         setItems(res.value);
          setError(null);
-      } catch (e) {
-         setError(e);
-      } finally {
-         setLoading(false);
+      } else {
+         setError(res.error);
+         console.error('useItems: load failed', res.error);
       }
+      setLoading(false);
    }, []);
 
    useEffect(() => {
@@ -34,23 +39,24 @@ export function useItems() {
 export function useItem(id: number | null | undefined) {
    const [item, setItem] = useState<Item | null>(null);
    const [loading, setLoading] = useState(true);
-   const [error, setError] = useState<unknown>(null);
+   const [error, setError] = useState<AppError | null>(null);
 
    const load = useCallback(async () => {
       if (id == null) {
          setItem(null);
+         setError(null);
          setLoading(false);
          return;
          }
-      try {
-         const found = await r.getItem(id);
-         setItem(found ?? null);
+      const res = await r.getItem(id);
+      if (res.ok) {
+         setItem(res.value ?? null);
          setError(null);
-         } catch (e) {
-          setError(e);
-          } finally {
-          setLoading(false);
+         } else {
+          setError(res.error);
+          console.error('useItem: load failed', res.error);
           }
+      setLoading(false);
    }, [id]);
 
    useEffect(() => {
@@ -61,11 +67,17 @@ export function useItem(id: number | null | undefined) {
 }
 
 // Persist edits to an existing item (no duplicate rows — updates in place).
+// Keeps a throwing contract so the item screen's existing try/catch surfaces a
+// save failure as a notice; the typed `AppError` is re-thrown on a failed write.
 export async function upsertItem(id: number, patch: Partial<NewItem>): Promise<void> {
-   await r.updateItem(id, patch);
+   const res = await r.updateItem(id, patch);
+   if (!res.ok) throw res.error;
 }
 
 // Delete an item; the repo cascades its TryOn rows first (no orphans for M3-2).
+// As with upsertItem, re-throw the typed `AppError` on a failed delete so the
+// caller's existing error handling (notice + no navigation) still fires.
 export async function deleteItem(id: number): Promise<void> {
-   await r.deleteItem(id);
+   const res = await r.deleteItem(id);
+   if (!res.ok) throw res.error;
 }

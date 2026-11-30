@@ -1,12 +1,31 @@
 // Repository / CRUD layer over the SQLite store.
 // UI never touches db.ts directly — it only uses the exported `r`.
+// M8 / #115: every public method now returns a typed `Result<T>` instead of
+// throwing, so a store failure (SQLite error, a vanished row, a store-init
+// crash — the gap behind #66) surfaces as `{ ok: false, error }` for the caller
+// to handle rather than as an unhandled rejection.
 import { getDb, initStore, type Item, type StoreItem, type NewStoreEntry, type BodyPhoto, type TryOn, type ItemCategory } from './db';
 // M9 #122: sanitise + length-limit free text at the store boundary before any DB write.
 import { validateItemName, validateColor, validateTags } from './validate';
+import { ok, fail, toAppError, type Result } from './result';
 
 async function readyDb() {
    await initStore();
    return getDb();
+}
+
+// Run an internal (still-throwing) repo function and wrap its outcome in a
+// `Result`: a resolved value becomes `{ ok: true, value }`; any throw — a
+// SQLite error, a validation `AppError`/`ValidationError`, a missing row after
+// insert, or a store-init failure inside `readyDb()` — becomes
+// `{ ok: false, error }` with a stable `code` to branch on. `code` is the
+// fallback the thrown error carries no code of its own.
+async function guard<T>(fn: () => Promise<T>, code: string): Promise<Result<T>> {
+   try {
+     return ok(await fn());
+   } catch (e) {
+     return fail(toAppError(e, code));
+   }
 }
 
 function nowIso(): string {
@@ -58,21 +77,21 @@ export interface NewItem {
 }
 
 export interface Repo {
-    getSetting(key: string): Promise<string | undefined>;
-    setSetting(key: string, value: string): Promise<void>;
-    setOnboarded(): Promise<void>;
-    setSeenWelcome(): Promise<void>;
-   insertItem(input: NewItem): Promise<Item>;
-   updateItem(id: number, patch: Partial<NewItem>): Promise<void>;
-   deleteItem(id: number): Promise<void>;
-   listItems(): Promise<Item[]>;
-   getItem(id: number): Promise<Item | undefined>;
-    listStoreItems(): Promise<StoreItem[]>;
-    insertStoreItem(input: NewStoreEntry): Promise<StoreItem>;
-   insertBodyPhoto(path: string): Promise<BodyPhoto>;
-   insertTryOn(bodyPhotoId: number, itemId: number, transform: string, outputPath?: string | null): Promise<TryOn>;
-   listTryOns(): Promise<TryOn[]>;
-   deleteTryOn(id: number): Promise<void>;
+    getSetting(key: string): Promise<Result<string | undefined>>;
+    setSetting(key: string, value: string): Promise<Result<void>>;
+    setOnboarded(): Promise<Result<void>>;
+    setSeenWelcome(): Promise<Result<void>>;
+    insertItem(input: NewItem): Promise<Result<Item>>;
+    updateItem(id: number, patch: Partial<NewItem>): Promise<Result<void>>;
+    deleteItem(id: number): Promise<Result<void>>;
+    listItems(): Promise<Result<Item[]>>;
+    getItem(id: number): Promise<Result<Item | undefined>>;
+    listStoreItems(): Promise<Result<StoreItem[]>>;
+    insertStoreItem(input: NewStoreEntry): Promise<Result<StoreItem>>;
+    insertBodyPhoto(path: string): Promise<Result<BodyPhoto>>;
+    insertTryOn(bodyPhotoId: number, itemId: number, transform: string, outputPath?: string | null): Promise<Result<TryOn>>;
+    listTryOns(): Promise<Result<TryOn[]>>;
+    deleteTryOn(id: number): Promise<Result<void>>;
 }
 
 function build(): Repo {
@@ -228,22 +247,23 @@ function build(): Repo {
       }
 
    return {
-      getSetting,
-       setSetting,
-       setOnboarded,
-       setSeenWelcome,
-       insertItem,
-      updateItem,
-      deleteItem,
-      listItems,
-      getItem,
-      listStoreItems,
-      insertStoreItem,
-      insertBodyPhoto,
-      insertTryOn,
-      listTryOns,
-      deleteTryOn,
-};
+      getSetting: (key: string) => guard(() => getSetting(key), 'READ_SETTING'),
+       setSetting: (key: string, value: string) => guard(() => setSetting(key, value), 'WRITE_SETTING'),
+       setOnboarded: () => guard(() => setOnboarded(), 'WRITE_SETTING'),
+       setSeenWelcome: () => guard(() => setSeenWelcome(), 'WRITE_SETTING'),
+       insertItem: (input: NewItem) => guard(() => insertItem(input), 'INSERT_ITEM'),
+      updateItem: (id: number, patch: Partial<NewItem>) => guard(() => updateItem(id, patch), 'UPDATE_ITEM'),
+      deleteItem: (id: number) => guard(() => deleteItem(id), 'DELETE_ITEM'),
+      listItems: () => guard(() => listItems(), 'LIST_ITEMS'),
+      getItem: (id: number) => guard(() => getItem(id), 'GET_ITEM'),
+      listStoreItems: () => guard(() => listStoreItems(), 'LIST_STORE_ITEMS'),
+      insertStoreItem: (input: NewStoreEntry) => guard(() => insertStoreItem(input), 'INSERT_STORE_ITEM'),
+      insertBodyPhoto: (path: string) => guard(() => insertBodyPhoto(path), 'INSERT_BODY_PHOTO'),
+      insertTryOn: (bodyPhotoId: number, itemId: number, transform: string, outputPath?: string | null) =>
+        guard(() => insertTryOn(bodyPhotoId, itemId, transform, outputPath), 'INSERT_TRY_ON'),
+      listTryOns: () => guard(() => listTryOns(), 'LIST_TRY_ONS'),
+      deleteTryOn: (id: number) => guard(() => deleteTryOn(id), 'DELETE_TRY_ON'),
+    };
 }
 
 interface StoreItemRow {

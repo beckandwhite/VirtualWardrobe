@@ -11,7 +11,8 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 
 const PERSON_PHOTO_KEY = 'person_photo_uri';
 jest.mock('@/store', () => ({
-  r: { setSetting: jest.fn().mockResolvedValue(undefined) },
+  // #115: the repo returns a Result<T>; the screen branches on `.ok`.
+  r: { setSetting: jest.fn().mockResolvedValue({ ok: true, value: undefined }) },
 }));
 
 const mockUsePersonPhoto = jest.fn<string | null, [number?]>();

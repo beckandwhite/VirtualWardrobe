@@ -47,7 +47,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       try {
         // Persisted choice wins; fall back to the system language's BCP-47
         // prefix (e.g. "es-MX" -> "es") when the user has no saved choice.
-        const saved = await r.getSetting('language');
+        // #115: getSetting now returns a Result — a failed read degrades to the
+        // system-locale fallback rather than crashing the provider.
+        const res = await r.getSetting('language');
+        const saved = res.ok ? res.value : undefined;
         const next = resolveLocale(saved ?? systemLocalePrefix());
         if (alive) setLocal(next);
       } catch (e) {
@@ -70,7 +73,10 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     async (next: Locale) => {
       setLocal(next); // re-render immediately; no reload
       try {
-        await r.setSetting('language', next);
+        // #115: setSetting returns a Result; a failed persist is logged but the
+        // in-memory switch already happened, so the UI stays consistent.
+        const res = await r.setSetting('language', next);
+        if (!res.ok) console.error('useI18n persist failed', res.error);
       } catch (e) {
         console.error('useI18n persist failed', e);
       }

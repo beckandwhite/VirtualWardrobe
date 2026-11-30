@@ -160,7 +160,10 @@ export default function StudioScreen() {
     let alive = true;
     (async () => {
       try {
-        const uri = await r.getSetting(PERSON_PHOTO_KEY);
+        // #115: getSetting returns a Result — a failed read falls back to the
+        // bundled sample body rather than crashing the studio.
+        const res = await r.getSetting(PERSON_PHOTO_KEY);
+        const uri = res.ok ? res.value : null;
         if (!alive) return;
         setBodySource(resolveBodySource(uri, sampleBody));
         setBodyPath(uri || null);
@@ -234,17 +237,23 @@ export default function StudioScreen() {
     let alive = true;
     (async () => {
       try {
-        const chosen = itemId != null ? await r.getItem(itemId) : undefined;
+        // #115: each repo read returns a Result; a failed read falls through to
+        // the next source (deep-linked item → wardrobe → catalog → none) instead
+        // of crashing the studio.
+        const chosenRes = itemId != null ? await r.getItem(itemId) : null;
+        const chosen = chosenRes && chosenRes.ok ? chosenRes.value : undefined;
         if (chosen && alive) {
           setGarment(toGarment(chosen));
           return;
         }
-        const wardrobe = await r.listItems();
+        const wardrobeRes = await r.listItems();
+        const wardrobe = wardrobeRes.ok ? wardrobeRes.value : [];
         if (wardrobe.length) {
           if (alive) setGarment(toGarment(wardrobe[0]));
           return;
         }
-        const catalog = await r.listStoreItems();
+        const catalogRes = await r.listStoreItems();
+        const catalog = catalogRes.ok ? catalogRes.value : [];
         if (catalog.length && alive) setGarment(toGarmentStore(catalog[0]));
       } catch (e) {
         console.error('studio: garment resolve failed', e);
