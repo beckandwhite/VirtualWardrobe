@@ -12,6 +12,15 @@ import {
 // only thing that touches the store. Language is a persisted setting, so a
 // switch writes app_settings then re-renders; it never reloads the app (no
 // `expo-localization`, no reload-crash, M3-3 AC2).
+//
+// #118 invariant — locale is resolved EXACTLY ONCE, in `I18nProvider`'s mount
+// effect (the single `r.getSetting('language')` read + system-locale fallback),
+// then distributed to every consumer through React context. `useI18n` only calls
+// `useContext`: it never re-reads the persisted setting or the system locale on
+// each render, so there is no per-render async work and no flicker. `t` is
+// memoised on `[locale]` and `setLocale` on `[]`, so both stay referentially
+// stable across re-renders until the locale actually changes. This invariant is
+// guarded by tests/i18n/useI18n.test.tsx.
 
 export interface I18n {
   locale: Locale;
@@ -50,6 +59,8 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // #118: memoised on `[locale]` — referentially stable across re-renders while
+  // the locale is unchanged, so consumers never rebuild `t` per render.
   const t = useCallback(
     (key: string, params?: Record<string, string | number>) => translate(locale, key, params),
     [locale],
