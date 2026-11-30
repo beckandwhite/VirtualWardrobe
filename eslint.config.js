@@ -30,7 +30,12 @@ module.exports = [
       //    get typed references to their mock instances.
       {
         name: 'vw/test-screens',
-        files: ['tests/screens/**/*.{ts,tsx}'],
+        files: [
+          'tests/screens/**/*.{ts,tsx}',
+          // #118's i18n React-layer test uses the same jest.mock-before-import
+          // pattern, so it needs the same two relaxed rules.
+          'tests/i18n/**/*.{ts,tsx}',
+        ],
         rules: {
           '@typescript-eslint/no-require-imports': 'off',
           'import/first': 'off',
