@@ -14,6 +14,15 @@ export type {
    Repo,
    NewItem,
 } from './repo';
+export {
+   AppError,
+   ok,
+   fail,
+   toAppError,
+} from './result';
+export type {
+   Result,
+} from './result';
 export * from './onboarding';
 export * from './useItem';
 export { makeThumbnail, THUMB_SIZE } from './thumbnail';

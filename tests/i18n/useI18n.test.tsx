@@ -20,8 +20,9 @@ import { renderHook, act } from '@testing-library/react-native';
 
 jest.mock('@/store', () => ({
   r: {
-    getSetting: jest.fn().mockResolvedValue(undefined),
-    setSetting: jest.fn().mockResolvedValue(undefined),
+    // #115: the repo returns a Result<T>; the provider branches on `.ok`.
+    getSetting: jest.fn().mockResolvedValue({ ok: true, value: undefined }),
+    setSetting: jest.fn().mockResolvedValue({ ok: true, value: undefined }),
   },
 }));
 
@@ -52,8 +53,8 @@ async function flush() {
 describe('I18nProvider / useI18n (#118 locale-computed-once invariant)', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (mockR.getSetting as jest.Mock).mockResolvedValue(undefined);
-    (mockR.setSetting as jest.Mock).mockResolvedValue(undefined);
+    (mockR.getSetting as jest.Mock).mockResolvedValue({ ok: true, value: undefined });
+    (mockR.setSetting as jest.Mock).mockResolvedValue({ ok: true, value: undefined });
   });
 
   it('returns a stable `t` reference across re-renders (memoised)', async () => {

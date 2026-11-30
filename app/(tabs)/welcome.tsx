@@ -54,7 +54,11 @@ export default function WelcomeScreen() {
   const advance = useCallback(async () => {
     setBusy(true);
     const transition = continueWelcomeTransition(hasPhoto === true);
-    await r.setSeenWelcome();
+    // #115: setSeenWelcome returns a Result. Marking "seen" is best-effort — a
+    // failed persist is logged but we still advance so the user is never stuck on
+    // the welcome screen (the flag simply re-shows it next time).
+    const res = await r.setSeenWelcome();
+    if (!res.ok) console.error('welcome: setSeenWelcome failed', res.error);
      // The transition's route is a string from the pure module; the typed router
      // narrows `Href`. Both destinations are registered flat screens, so this
      // cast is safe and keeps the module router-free.

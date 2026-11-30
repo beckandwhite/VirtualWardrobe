@@ -65,7 +65,7 @@ describe('CaptureScreen', () => {
     mockUseCapture.mockReturnValue({ cameraAvailable: false, takePhoto: jest.fn() });
     mockProcessCapture.mockResolvedValue({ uri: 'file:///raw.jpg', removed: false });
     mockResolveReviewChoice.mockReturnValue({ keptUri: 'file:///raw.jpg', discardUri: null });
-    mockInsertItem.mockResolvedValue({ id: 42 });
+    mockInsertItem.mockResolvedValue({ ok: true, value: { id: 42 } });
   });
 
   // ── initial state ──────────────────────────────────────────────────────────
