@@ -6,7 +6,7 @@
 // to handle rather than as an unhandled rejection.
 import { getDb, initStore, type Item, type StoreItem, type NewStoreEntry, type BodyPhoto, type TryOn, type ItemCategory } from './db';
 // M9 #122: sanitise + length-limit free text at the store boundary before any DB write.
-import { validateItemName, validateColor, validateTags } from './validate';
+import { validateItemName, validateColor, validateTags, validateSpecs } from './validate';
 import { ok, fail, toAppError, type Result } from './result';
 
 async function readyDb() {
@@ -181,10 +181,16 @@ function build(): Repo {
       }
 
    async function insertStoreItem(input: NewStoreEntry): Promise<StoreItem> {
+      // M9 #122: sanitise + length-limit catalog free text (name/color/specs) at the
+      // store boundary before the DB write — the catalog path previously bypassed the
+      // validators that insertItem/updateItem already apply.
+      const name = validateItemName(input.name);
+      const color = validateColor(input.color);
+      const specs = input.specs === undefined ? undefined : validateSpecs(input.specs);
       const db = await readyDb();
       const res = await db.runAsync(
        'INSERT INTO store_items (source, name, category, color, image_paths, specs, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-       ['catalog', input.name, input.category, input.color, pathsToRow(input.imagePaths), input.specs ?? null, nowIso()],
+       ['catalog', name, input.category, color, pathsToRow(input.imagePaths), specs ?? null, nowIso()],
        );
       const id = res.lastInsertRowId;
       const row = await db.getFirstAsync<StoreItemRow>('SELECT * FROM store_items WHERE id = ?', [id]);

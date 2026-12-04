@@ -1,4 +1,5 @@
 import { r } from '../../src/store/repo';
+import type { NewStoreEntry } from '../../src/store/db';
 import type { Result } from '../../src/store/result';
 
 // M4-1 · Repository / SQLite regression suite.
@@ -425,6 +426,69 @@ describe('M4-1 · repository / SQLite regressions', () => {
            seedStore(db.tables, { id: 5, source: 'catalog', name: 'Weird', category: 'top', color: 'x', image_paths: 'a||b|', specs: null, created_at: '2020-01-01T00:00:00Z' });
            const out = await value(r.listStoreItems());
            expect(out[0].imagePaths).toEqual(['a', 'b']);
+            });
+
+        // M9 #122 · catalog free-text sanitisation at the store boundary.
+        // insertStoreItem is the ONLY writer to store_items; it now routes name,
+        // color and specs through the same #122 validators insertItem/updateItem
+        // apply, so control chars are stripped and over-length fields are capped
+        // before the write. The bundled catalog is the sole real caller.
+        it('insertStoreItem strips control chars and caps name/color/specs at the boundary (M9 #122)', async () => {
+           const row = await value(r.insertStoreItem({
+              name: 'Cotton\u0000Shirt\u0007' + 'x'.repeat(120), // >100 after strip → capped
+              category: 'top',
+              color: 'nav\u0007y' + 'y'.repeat(60),               // >50 after strip → capped
+              imagePaths: ['assets/store/placeholder-top.png'],
+              specs: '100%\u001fcotton' + 'z'.repeat(600),         // >500 after strip → capped
+           }));
+           expect(row.name).toHaveLength(100);
+           expect(row.name.startsWith('CottonShirtx')).toBe(true);
+           expect(row.name).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/);
+           expect(row.color).toHaveLength(50);
+           expect(row.color.startsWith('navy')).toBe(true);
+           expect(row.color).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/);
+           expect(row.specs).toHaveLength(500);
+           expect(row.specs).toMatch(/^100%cottonz/);
+           expect(row.specs).not.toMatch(/[\u0000-\u0008\u000b-\u001f]/);
+            });
+
+        it('insertStoreItem rejects a blank color as a failed Result (M9 #122)', async () => {
+           // validateColor throws a ValidationError on empty-after-clean; toAppError
+           // forwards its 'VALIDATION' code, and the guard turns that into a typed
+           // Result failure — so a blank catalog color is refused and never written.
+           const res = await r.insertStoreItem({
+              name: 'Blank Color',
+              category: 'top',
+              color: '   ',
+              imagePaths: ['assets/store/placeholder-top.png'],
+           });
+           expect(res.ok).toBe(false);
+           if (!res.ok) {
+             expect(res.error.code).toBe('VALIDATION');
+             expect(res.error.message).toMatch(/color/);
+             }
+           expect(db.tables.store_items).toHaveLength(0);
+            });
+
+        it('ingests clean bundled-catalog entries unchanged (M9 #122 regression guard)', async () => {
+           // The sole real caller is runIngest(MANIFEST) over assets/store.json; the
+           // bundled catalog is short, clean and non-empty, so the new validators must
+           // be a no-op and every row must land with its original values. These mirror
+           // real entries from assets/store.json across categories + specs.
+           const entries: NewStoreEntry[] = [
+              { name: 'Classic White Tee', category: 'top', color: 'white', imagePaths: ['assets/store/placeholder-top.png'], specs: '100% cotton crew-neck.' },
+              { name: 'Denim Jacket', category: 'outerwear', color: 'blue', imagePaths: ['assets/store/placeholder-outerwear.png'], specs: 'Classic 5-pocket denim.' },
+              { name: 'Summer Dress', category: 'dress', color: 'red', imagePaths: ['assets/store/placeholder-dress.png'], specs: 'Lightweight A-line.' },
+              { name: 'Wool Scarf', category: 'other', color: 'grey', imagePaths: ['assets/store/placeholder-other.png'], specs: 'Merino blend.' },
+           ];
+           for (const entry of entries) {
+              const row = await value(r.insertStoreItem(entry));
+              expect(row.name).toBe(entry.name);
+              expect(row.color).toBe(entry.color);
+              expect(row.category).toBe(entry.category);
+              expect(row.specs).toBe(entry.specs);
+              }
+           expect(db.tables.store_items).toHaveLength(entries.length);
             });
         });
 
