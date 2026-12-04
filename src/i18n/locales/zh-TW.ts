@@ -15,15 +15,6 @@ export const zhTW: Dict = {
   'onboarding.welcome': '歡迎使用 VirtualWardrobe',
   'onboarding.body':
     '使用您拍攝的照片和精選目錄試穿服裝——一切都在您的裝置上完成，不會上傳任何內容。',
-  'onboarding.camera': '相機',
-  'onboarding.camera.granted': '✓ 已啟用相機存取權限',
-  'onboarding.camera.denied':
-    '相機權限被拒絕。請在裝置設定中重新啟用該權限以使用相機；您仍可開啟照片。',
-  'onboarding.camera.notgranted':
-    '尚未授予相機存取權限。您可隨時在此處重新啟用。',
-  'onboarding.camera.enable': '啟用相機',
-  'onboarding.camera.hint':
-    '相機可讓您拍攝衣服照片。即使沒有相機，衣櫥也能正常使用。',
     'onboarding.start': '開始 →',
          // Welcome (first-run orientation — M3-16).
          'welcome.title': '歡迎使用 VirtualWardrobe',

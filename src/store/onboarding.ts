@@ -40,9 +40,9 @@ function useBoolSetting(key: string, onError: string): boolean | null {
 }
 
 // M7-1 retired the M0-4 `/onboarding` camera flow, so nothing in the app routes
-// on `has_onboarded` anymore. The flag is left dormant (still seeded in db.ts,
-// written by repo.setOnboarded, and read by the legacy entryRedirect module +
-// their tests), so this accessor is kept as a thin reader rather than deleted.
+// on `has_onboarded` anymore. The flag is left dormant (still seeded in db.ts and
+// written by repo.setOnboarded), so this accessor is kept as a thin reader rather
+// than deleted.
 export function useOnboarding(): boolean | null {
   return useBoolSetting('has_onboarded', 'useOnboarding failed');
 }
