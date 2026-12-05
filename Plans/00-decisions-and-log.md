@@ -1094,6 +1094,18 @@ and the skippable `e2e:web` all green.
    `@imgly` impl behind a lazy import, verify in a browser — is tracked as **#78**. Until then web
    captures succeed and the review step falls back to "keep original".
 
+## 2026-12-05 — Dependency bot automation
+
+- **D58 — Automerge favors velocity while CI gates bot merges.** Renovate is the only scheduled
+   version-update bot; Dependabot has no version-update config and is retained for security alerts.
+   Renovate labels patch/minor/pin/digest updates `automerge`; Mergify squash-merges those and
+   Dependabot security PRs only after Quality, Jest, Web smoke, CodeQL, and Dependency review pass.
+   Major Renovate updates remain manual. Removed the `pull_request_target` auto-approval workflow:
+   it waited on `gh pr checks --watch` from inside its own check, risking a self-deadlock, and
+   approvals are unnecessary without branch protection. Repository auto-merge stays enabled; `main`
+   branch protection is intentionally removed per owner request. CI still gates automatic merges,
+   while explicitly requested manual merges may bypass failed checks.
+
 - **D58 — M5-4 (#75) custom dev-build enablement: prebuild strategy + EAS + native-module wiring.**
    Completes the build-system enablement D57 split out of #64. The app previously ran only in
    **Expo Go**; #64 shipped the real custom native module `modules/vw-background-removal/` but its
