@@ -39,8 +39,8 @@ describe('ErrorBoundary', () => {
     jest.clearAllMocks();
   });
 
-  it('renders its children untouched when no error is thrown', () => {
-    const { getByTestId } = render(
+  it('renders its children untouched when no error is thrown', async () => {
+    const { getByTestId } = await render(
       <ErrorBoundary>
         <ThrowingChild shouldThrow={false} />
       </ErrorBoundary>,
@@ -48,11 +48,11 @@ describe('ErrorBoundary', () => {
     expect(getByTestId('child-ok')).toBeTruthy();
   });
 
-  it('shows the recovery UI when a child throws (AC4a)', () => {
+  it('shows the recovery UI when a child throws (AC4a)', async () => {
     // Silence React's own "error occurred in <X>" logging so the assertion below
     // targets only the boundary's own log call.
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { getByTestId, getByText, queryByTestId } = render(
+    const { getByTestId, getByText, queryByTestId } = await render(
       <ErrorBoundary>
         <ThrowingChild shouldThrow />
       </ErrorBoundary>,
@@ -65,9 +65,9 @@ describe('ErrorBoundary', () => {
     expect(queryByTestId('child-ok')).toBeNull();
   });
 
-  it('logs the error and component stack when it catches one (AC3)', () => {
+  it('logs the error and component stack when it catches one (AC3)', async () => {
     const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    render(
+    await render(
       <ErrorBoundary>
         <ThrowingChild shouldThrow />
       </ErrorBoundary>,
@@ -79,8 +79,8 @@ describe('ErrorBoundary', () => {
     );
   });
 
-  it('Retry clears the error and re-renders the child (AC4b)', () => {
-    const { rerender, getByTestId, queryByTestId } = render(
+  it('Retry clears the error and re-renders the child (AC4b)', async () => {
+    const { rerender, getByTestId, queryByTestId } = await render(
       <ErrorBoundary>
         <ThrowingChild shouldThrow />
       </ErrorBoundary>,
@@ -91,24 +91,24 @@ describe('ErrorBoundary', () => {
 
     // Give the parent a child that no longer throws, then press "Retry". The
     // boundary's setState clears `hasError`, so it re-renders the new child.
-    rerender(
+    await rerender(
       <ErrorBoundary>
         <ThrowingChild shouldThrow={false} />
       </ErrorBoundary>,
     );
-    fireEvent.press(getByTestId('error-boundary-retry'));
+    await fireEvent.press(getByTestId('error-boundary-retry'));
 
     expect(getByTestId('child-ok')).toBeTruthy();
   });
 
-  it('Go home navigates to the root route "/" (AC1)', () => {
+  it('Go home navigates to the root route "/" (AC1)', async () => {
     jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { getByTestId } = render(
+    const { getByTestId } = await render(
       <ErrorBoundary>
         <ThrowingChild shouldThrow />
       </ErrorBoundary>,
     );
-    fireEvent.press(getByTestId('error-boundary-home'));
+    await fireEvent.press(getByTestId('error-boundary-home'));
     expect(jest.mocked(router.replace)).toHaveBeenCalledWith('/');
   });
 });

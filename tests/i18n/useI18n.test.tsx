@@ -58,16 +58,16 @@ describe('I18nProvider / useI18n (#118 locale-computed-once invariant)', () => {
   });
 
   it('returns a stable `t` reference across re-renders (memoised)', async () => {
-    const { result, rerender } = renderI18n();
+    const { result, rerender } = await renderI18n();
     await flush();
 
     const t1 = result.current.t;
     expect(typeof t1).toBe('function');
 
     // Re-render the provider several times without changing the locale.
-    rerender();
+    await rerender(undefined);
     const t2 = result.current.t;
-    rerender();
+    await rerender(undefined);
     const t3 = result.current.t;
 
     // The memoised translator must be the SAME reference every time the locale is
@@ -77,16 +77,16 @@ describe('I18nProvider / useI18n (#118 locale-computed-once invariant)', () => {
   });
 
   it('returns a stable `setLocale` reference across re-renders (memoised)', async () => {
-    const { result, rerender } = renderI18n();
+    const { result, rerender } = await renderI18n();
     await flush();
 
     const set1 = result.current.setLocale;
-    rerender();
+    await rerender(undefined);
     expect(result.current.setLocale).toBe(set1);
   });
 
   it('reads the persisted locale exactly once on mount, not per render', async () => {
-    const { rerender } = renderI18n();
+    const { rerender } = await renderI18n();
     await flush();
 
     // The single mount effect is the only place the persisted setting is read.
@@ -94,20 +94,20 @@ describe('I18nProvider / useI18n (#118 locale-computed-once invariant)', () => {
     expect(mockR.getSetting).toHaveBeenCalledWith('language');
 
     // Re-rendering consumers must not trigger another persisted-locale read.
-    rerender();
-    rerender();
+    await rerender(undefined);
+    await rerender(undefined);
     await flush();
     expect(mockR.getSetting).toHaveBeenCalledTimes(1);
   });
 
   it('falls back to the default locale when nothing is persisted', async () => {
-    const { result } = renderI18n();
+    const { result } = await renderI18n();
     await flush();
     expect(result.current.locale).toBe('en');
   });
 
   it('rebuilds `t` only when the locale actually changes', async () => {
-    const { result } = renderI18n();
+    const { result } = await renderI18n();
     await flush();
     const t1 = result.current.t;
 
