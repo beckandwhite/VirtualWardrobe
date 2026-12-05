@@ -27,7 +27,11 @@ export default function WardrobeGroup() {
             title: t(tab.titleKey),
             tabBarAccessibilityLabel: t(tab.titleKey),
             tabBarIcon: ({ color, size }) => (
-              <Ionicons name={tab.icon} size={size} color={color} />
+              <Ionicons
+                name={tab.icon}
+                size={size}
+                color={typeof color === 'number' ? 'black' : color ?? 'black'}
+              />
             ),
           }}
         />
