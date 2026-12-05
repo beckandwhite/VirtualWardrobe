@@ -14,9 +14,10 @@ import { render, fireEvent, waitFor, act } from '@testing-library/react-native';
 jest.mock('expo-router', () => ({ router: { replace: jest.fn() } }));
 
 jest.mock('@/store', () => ({
+  // #115: the repo returns a Result<T>; the screen branches on `.ok`.
   r: {
-    setSeenWelcome: jest.fn().mockResolvedValue(undefined),
-    getSetting: jest.fn().mockResolvedValue(undefined),
+    setSeenWelcome: jest.fn().mockResolvedValue({ ok: true, value: undefined }),
+    getSetting: jest.fn().mockResolvedValue({ ok: true, value: undefined }),
   },
 }));
 
@@ -57,7 +58,7 @@ function renderWelcome(seenWelcome: boolean | null, hasPhoto: boolean | null) {
 describe('WelcomeScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (mockR.setSeenWelcome as jest.Mock).mockResolvedValue(undefined);
+    (mockR.setSeenWelcome as jest.Mock).mockResolvedValue({ ok: true, value: undefined });
   });
 
   it('renders the title and orientation steps', () => {

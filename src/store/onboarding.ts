@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react';
 import { initStore } from './db';
 import { r } from './repo';
 
+// M8 / #115: the repo returns a `Result<T>` instead of throwing, so each read
+// branches on `.ok` — a typed `Result` failure (or a store-init crash) is logged
+// and degrades to the safe default rather than wedging a user or crashing.
+
 // Read a boolean app setting out of the store as `boolean | null`: `null` while
 // the store resolves (a loading state), then the raw value coerced. A read
 // failure degrades to `false` so a setting that can't be read never wedges a user
@@ -10,29 +14,35 @@ function useBoolSetting(key: string, onError: string): boolean | null {
   const [value, setValue] = useState<boolean | null>(null);
 
   useEffect(() => {
-     let alive = true;
+    let alive = true;
     (async () => {
-    try {
-       await initStore();
-       const raw = await r.getSetting(key);
-       if (alive) setValue(raw === '1');
-         } catch (e) {
-         console.error(onError, e);
-         if (alive) setValue(false);
-         }
+      try {
+        await initStore();
+        const res = await r.getSetting(key);
+        if (!alive) return;
+        if (!res.ok) {
+          console.error(onError, res.error);
+          setValue(false);
+          return;
+        }
+        setValue(res.value === '1');
+      } catch (e) {
+        console.error(onError, e);
+        if (alive) setValue(false);
+      }
     })();
-     return () => {
-       alive = false;
-         };
-     }, [key, onError]);
+    return () => {
+      alive = false;
+    };
+  }, [key, onError]);
 
   return value;
 }
 
 // M7-1 retired the M0-4 `/onboarding` camera flow, so nothing in the app routes
-// on `has_onboarded` anymore. The flag is left dormant (still seeded in db.ts,
-// written by repo.setOnboarded, and read by the legacy entryRedirect module +
-// their tests), so this accessor is kept as a thin reader rather than deleted.
+// on `has_onboarded` anymore. The flag is left dormant (still seeded in db.ts and
+// written by repo.setOnboarded), so this accessor is kept as a thin reader rather
+// than deleted.
 export function useOnboarding(): boolean | null {
   return useBoolSetting('has_onboarded', 'useOnboarding failed');
 }
@@ -59,8 +69,14 @@ export function usePersonPhoto(reloadKey = 0): string | null {
     (async () => {
       try {
         await initStore();
-        const raw = await r.getSetting(PERSON_PHOTO_KEY);
-        if (alive) setUri(raw ?? null);
+        const res = await r.getSetting(PERSON_PHOTO_KEY);
+        if (!alive) return;
+        if (!res.ok) {
+          console.error('usePersonPhoto failed', res.error);
+          setUri(null);
+          return;
+        }
+        setUri(res.value ?? null);
       } catch (e) {
         console.error('usePersonPhoto failed', e);
         if (alive) setUri(null);
@@ -86,8 +102,14 @@ export function usePersonPhotoPresence(): boolean | null {
     (async () => {
       try {
         await initStore();
-        const raw = await r.getSetting(PERSON_PHOTO_KEY);
-        if (alive) setPresent(!!raw);
+        const res = await r.getSetting(PERSON_PHOTO_KEY);
+        if (!alive) return;
+        if (!res.ok) {
+          console.error('usePersonPhotoPresence failed', res.error);
+          setPresent(false);
+          return;
+        }
+        setPresent(!!res.value);
       } catch (e) {
         console.error('usePersonPhotoPresence failed', e);
         if (alive) setPresent(false);

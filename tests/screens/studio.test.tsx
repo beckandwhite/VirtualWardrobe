@@ -132,10 +132,10 @@ const STUB_GARMENT_ITEM = {
 describe('StudioScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    (mockR.getSetting as jest.Mock).mockResolvedValue(null);
-    (mockR.getItem as jest.Mock).mockResolvedValue(undefined);
-    (mockR.listItems as jest.Mock).mockResolvedValue([]);
-    (mockR.listStoreItems as jest.Mock).mockResolvedValue([]);
+    (mockR.getSetting as jest.Mock).mockResolvedValue({ ok: true, value: null });
+    (mockR.getItem as jest.Mock).mockResolvedValue({ ok: true, value: undefined });
+    (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [] });
+    (mockR.listStoreItems as jest.Mock).mockResolvedValue({ ok: true, value: [] });
     mockSafeEstimate.mockResolvedValue([]);
     mockPersistLook.mockResolvedValue({ id: 99 });
   });
@@ -166,7 +166,7 @@ describe('StudioScreen', () => {
 
   it('shows an error notice when export/save fails', async () => {
     // Need a garment so persist() doesn't early-return null.
-    (mockR.listItems as jest.Mock).mockResolvedValue([STUB_GARMENT_ITEM]);
+    (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
     mockPersistLook.mockRejectedValue(new Error('disk full'));
     const { getByText } = render(<StudioScreen />);
     // Wait until the pose effect fires (proxy for garment being loaded).
@@ -178,7 +178,7 @@ describe('StudioScreen', () => {
   });
 
   it('dismisses the error notice when × is pressed', async () => {
-    (mockR.listItems as jest.Mock).mockResolvedValue([STUB_GARMENT_ITEM]);
+    (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
     mockPersistLook.mockRejectedValue(new Error('fail'));
     const { getByText, queryByText } = render(<StudioScreen />);
     await waitFor(() => expect(mockSafeEstimate).toHaveBeenCalled());

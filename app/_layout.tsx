@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import { initStore } from '@/store';
 import { runCatalogIngest } from '@/catalog';
 import { I18nProvider } from '@/i18n/useI18n';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -16,6 +17,7 @@ export default function RootLayout() {
 
 return (
       <I18nProvider>
+         <ErrorBoundary>
          <Stack screenOptions={{ headerShown: false }}>
               <Stack.Screen name="(tabs)" />
              {/* M7-1 retired the M0-4 `onboarding` camera flow: the Me tab is now
@@ -26,6 +28,7 @@ return (
              <Stack.Screen name="capture" options={{ presentation: 'modal' }} />
              <Stack.Screen name="item" options={{ presentation: 'modal' }} />
           </Stack>
+          </ErrorBoundary>
       </I18nProvider>
    );
 }

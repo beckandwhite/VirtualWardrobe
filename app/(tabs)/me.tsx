@@ -56,7 +56,13 @@ export default function MeScreen() {
     try {
       const result = await takePhoto('library');
       if (!result) return;
-      await r.setSetting(PERSON_PHOTO_KEY, result.uri);
+      // #115: setSetting returns a Result — only refresh the preview on success;
+      // a failed persist is logged (the user can retry) rather than crashing.
+      const res = await r.setSetting(PERSON_PHOTO_KEY, result.uri);
+      if (!res.ok) {
+        console.error('me: set photo failed', res.error);
+        return;
+      }
       setReloadKey((k) => k + 1);
      } catch (e) {
       console.error('me: set photo failed', e);

@@ -15,15 +15,6 @@ export const it: Dict = {
   'onboarding.welcome': 'Benvenuto in VirtualWardrobe',
   'onboarding.body':
     'Prova i vestiti con foto che scatti e un catalogo curato — tutto sul tuo dispositivo, senza upload.',
-  'onboarding.camera': 'Fotocamera',
-  'onboarding.camera.granted': '✓ Accesso alla fotocamera abilitato',
-  'onboarding.camera.denied':
-    'Autorizzazione alla fotocamera negata. Riattivala nelle impostazioni del dispositivo per usarla; puoi comunque aprire le foto.',
-  'onboarding.camera.notgranted':
-    'Accesso alla fotocamera non consentito. Puoi riattivarlo in qualsiasi momento da qui.',
-  'onboarding.camera.enable': 'Abilita fotocamera',
-  'onboarding.camera.hint':
-    'La fotocamera ti consente di fotografare gli abiti. L’armadio funziona anche senza.',
     'onboarding.start': 'Inizia →',
         // Welcome (first-run orientation — M3-16).
      'welcome.title': 'Benvenuto in VirtualWardrobe',

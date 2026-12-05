@@ -56,7 +56,17 @@ export default {
       // @testing-library/react-native provides render() and user-event helpers.
       displayName: 'screens',
       preset: 'jest-expo',
-      testMatch: ['<rootDir>/tests/screens/**/*.test.tsx'],
+      testMatch: [
+        // The i18n React-layer test (#118) is a RNTL `renderHook` test, so it
+        // shares the screens project's jest-expo environment rather than the
+        // bare-node `logic` project (which can't render React). It lives under
+        // tests/i18n/ per the issue but runs through this project.
+        '<rootDir>/tests/screens/**/*.test.tsx',
+        '<rootDir>/tests/i18n/**/*.test.tsx',
+        // #117's ErrorBoundary test is a RNTL component test that lives under
+        // tests/components/ per the issue, so it runs through this project too.
+        '<rootDir>/tests/components/**/*.test.tsx',
+      ],
       setupFilesAfterEnv: ['<rootDir>/tests/screens/setup.ts'],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',

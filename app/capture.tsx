@@ -92,7 +92,13 @@ export default function CaptureScreen() {
     setReview(null);
     if (!draft) return;
     try {
-      await r.insertItem(draft);
+      // #115: insertItem returns a Result — only navigate on a successful insert;
+      // a failed insert is logged and the review stays for a retry.
+      const res = await r.insertItem(draft);
+      if (!res.ok) {
+        console.error('capture save failed', res.error);
+        return;
+      }
       const next = captureNextStep(draft);
       if (next.navigate) await router.replace(next.route);
     } catch (e) {

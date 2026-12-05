@@ -5,6 +5,7 @@ import type { TryOn, ItemCategory } from '@/store';
 import { exportTryOn, downloadDataUri, type ExportOutput } from './export';
 import { serializeTransform } from './transform';
 import type { Transform } from '@/pose';
+import { DEFAULT_COLOR } from '@/wardrobe/palette';
 
 /**
  * M3-2 unified share sheet. Both the studio (M2-3) and the Looks gallery call
@@ -112,14 +113,20 @@ export async function persistLook(
       const inserted = await r.insertItem({
         type: garment.type,
         name: garment.name,
-        color: 'unknown',
+        color: DEFAULT_COLOR,
         tags: ['catalog'],
         imagePath: garment.imagePath,
        });
-      itemId = inserted.id;
+      // #115: a failed copy aborts persistLook; the typed AppError propagates to
+      // the caller (the studio's save handler surfaces it as an error notice).
+      if (!inserted.ok) throw inserted.error;
+      itemId = inserted.value.id;
      }
     const body = await r.insertBodyPhoto(bodyPath);
-    return r.insertTryOn(body.id, itemId, serializeTransform(transform), out.outputPath);
+    if (!body.ok) throw body.error;
+    const tryOn = await r.insertTryOn(body.value.id, itemId, serializeTransform(transform), out.outputPath);
+    if (!tryOn.ok) throw tryOn.error;
+    return tryOn.value;
 }
 
 /**
@@ -130,5 +137,8 @@ export async function persistLook(
 export async function deleteLook(
         id: number,
 ): Promise<void> {
-    await r.deleteTryOn(id);
+    // #115: deleteTryOn returns a Result; re-throw the typed AppError so a failed
+    // delete still surfaces to the caller's existing error handling.
+    const res = await r.deleteTryOn(id);
+    if (!res.ok) throw res.error;
 }
