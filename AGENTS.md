@@ -41,6 +41,16 @@ gh issue list --repo $repo --milestone 'M5 Devops' --state all --limit 100 --jso
 - Run `node scripts/gh-bootstrap.mjs` only to reconcile milestones, labels, and project cards; issue
   bodies and issue creation are managed directly in GitHub.
 
+## Interactive sessions
+
+The lifecycle below applies only to autonomous dispatcher runs. In an interactive
+Copilot session, when the user explicitly requests work on a branch or pull request,
+the assistant may check out and work on that branch after checking the worktree and
+preserving existing changes. This repository also authorizes direct work on `main`
+when the user explicitly requests it. Interactive sessions do not need to claim an
+issue or follow the dispatcher branch and lifecycle steps; required checks and
+non-destructive Git practices still apply.
+
 ## Autonomous run lifecycle
 
 An autonomous agent run takes one work item from the board to a merged, closed state
