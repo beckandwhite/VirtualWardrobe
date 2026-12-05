@@ -137,7 +137,8 @@ async function hasPlaywright() {
 // routes (M3-9 / D50.1 — back-ported from pose-smoke.mjs).
 function startExpoWeb() {
     const port = process.env.EXPO_WEB_PORT || '8081';
-    return spawn('npx', ['expo', 'start', '--web', '--port', String(port)], {
+    const expoCli = join(root, 'node_modules', 'expo', 'bin', 'cli');
+    return spawn(process.execPath, [expoCli, 'start', '--web', '--port', String(port)], {
         cwd: root,
         stdio: 'inherit',
         env: { ...process.env, BROWSER: 'none', CI: '1' },

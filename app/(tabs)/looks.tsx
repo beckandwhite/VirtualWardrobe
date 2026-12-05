@@ -22,12 +22,15 @@ export default function LooksScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setLooks(await r.listTryOns());
+    // #115: listTryOns returns a Result — a failed read is logged, not thrown.
+    const res = await r.listTryOns();
+    if (res.ok) setLooks(res.value);
+    else console.error('looks load', res.error);
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    load().catch((e) => console.error('looks load', e));
+    void load();
   }, [load]);
 
   const remove = useCallback(

@@ -11,33 +11,16 @@ import { useState } from 'react';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useItem, upsertItem, deleteItem, makeThumbnail } from '@/store';
 import type { ItemCategory } from '@/store';
+import { GARMENT_CATEGORIES, COLOR_SWATCHES, DEFAULT_COLOR } from '@/wardrobe/palette';
 import { useI18n } from '@/i18n/useI18n';
 import { parseItemId, exitTo } from '@/navigation/routes';
 
 // M1-2: detail/edit screen. Turns a captured draft (M1-1) into a typed item and
 // owns full CRUD. A thumbnail is generated on save so the gallery (M1-3) decodes
 // a small image, not the full-res capture. Delete cascades the item's TryOn rows.
-
-const CATEGORIES: ItemCategory[] = [
-  'top',
-  'bottom',
-  'dress',
-  'outerwear',
-  'shoes',
-  'other',
-];
-
-const COLORS = [
-  { name: 'white', swatch: '#ffffff' },
-  { name: 'black', swatch: '#111111' },
-  { name: 'gray', swatch: '#9aa0a6' },
-  { name: 'red', swatch: '#d64545' },
-  { name: 'blue', swatch: '#4a6cd4' },
-  { name: 'green', swatch: '#3f9d5a' },
-  { name: 'brown', swatch: '#7a5230' },
-  { name: 'pink', swatch: '#d47ba0' },
-  { name: 'yellow', swatch: '#e3b53e' },
-];
+// The type + color chips use the shared `GARMENT_CATEGORIES` / `COLOR_SWATCHES`
+// (src/wardrobe/palette.ts) so this editor offers the same options as the wardrobe
+// filter; the color field seeds to the shared `DEFAULT_COLOR`. Issue #176.
 
 export default function ItemScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
@@ -46,7 +29,7 @@ export default function ItemScreen() {
   const { t } = useI18n();
 
   const [type, setType] = useState<ItemCategory>('other');
-  const [color, setColor] = useState('unknown');
+  const [color, setColor] = useState<string>(DEFAULT_COLOR);
   const [tagsText, setTagsText] = useState('');
   const [busy, setBusy] = useState(false);
   // Two-step delete (safety): the delete button arms a confirm bar; a second tap
@@ -136,7 +119,7 @@ export default function ItemScreen() {
 
       <Text style={styles.label}>{t('item.label.type')}</Text>
       <View style={styles.chips}>
-        {CATEGORIES.map((c) => (
+        {GARMENT_CATEGORIES.map((c) => (
           <TouchableOpacity
             key={c}
             style={[styles.chip, c === type ? styles.chipActive : null]}
@@ -157,12 +140,12 @@ export default function ItemScreen() {
 
       <Text style={styles.label}>{t('item.label.color')}</Text>
       <View style={styles.chips}>
-        {COLORS.map((c) => (
+        {COLOR_SWATCHES.map((c) => (
           <TouchableOpacity
             key={c.name}
             style={[
               styles.swatch,
-              { backgroundColor: c.swatch },
+              { backgroundColor: c.hex },
               c.name === color ? styles.swatchActive : null,
             ]}
             accessibilityLabel={t(`color.${c.name}`)}

@@ -15,15 +15,6 @@ export const de: Dict = {
   'onboarding.welcome': 'Willkommen bei VirtualWardrobe',
   'onboarding.body':
     'Probieren Sie Kleidung mit Fotos aus, die Sie aufnehmen, und einem kuratierten Katalog — alles auf Ihrem Gerät, ohne Upload.',
-  'onboarding.camera': 'Kamera',
-  'onboarding.camera.granted': '✓ Kamerazugriff aktiviert',
-  'onboarding.camera.denied':
-    'Kameraberechtigung verweigert. Aktivieren Sie sie in den Geräteeinstellungen erneut, um die Kamera zu verwenden; Sie können weiterhin Fotos öffnen.',
-  'onboarding.camera.notgranted':
-    'Kamerazugriff nicht gewährt. Sie können ihn jederzeit hier erneut aktivieren.',
-  'onboarding.camera.enable': 'Kamera aktivieren',
-  'onboarding.camera.hint':
-    'Mit der Kamera können Sie Kleidung fotografieren. Das Kleiderschrank-Feature funktioniert auch ohne sie.',
     'onboarding.start': 'Starten →',
      // Welcome (first-run orientation — M3-16).
     'welcome.title': 'Willkommen bei VirtualWardrobe',

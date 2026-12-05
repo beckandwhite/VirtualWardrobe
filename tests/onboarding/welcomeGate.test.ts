@@ -10,7 +10,8 @@ import { CATALOG, LOCALES } from '../../src/i18n/strings';
 // M3-16 / M7-1 first-run welcome gate. The routing decision (app/index.tsx) lives
 // in src/onboarding/welcomeGate.ts as a pure function of `has_seen_welcome` and
 // `person_photo_uri` presence, so every branch is assertable without a router or a
-// store (mirrors entryRedirect.test.ts / D29.2). M7-1 retired the M0-4
+// store (per the D29.2 pattern; the M0-4 entry-branch test it superseded is
+// retired — see D44.2). M7-1 retired the M0-4
 // `/onboarding` camera flow: a photoless user is routed to the Me tab instead.
 
 describe('welcomeGate', () => {

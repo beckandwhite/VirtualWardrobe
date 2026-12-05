@@ -15,15 +15,6 @@ export const vi: Dict = {
   'onboarding.welcome': 'Chào mừng bạn đến với VirtualWardrobe',
   'onboarding.body':
     'Thử quần áo từ ảnh bạn chụp và danh mục được tuyển chọn — mọi thứ đều trên thiết bị của bạn, không có gì được tải lên.',
-  'onboarding.camera': 'Máy ảnh',
-  'onboarding.camera.granted': '✓ Đã bật quyền truy cập máy ảnh',
-  'onboarding.camera.denied':
-    'Quyền máy ảnh bị từ chối. Kích hoạt lại trong cài đặt thiết bị của bạn để sử dụng máy ảnh; bạn vẫn có thể mở ảnh.',
-  'onboarding.camera.notgranted':
-    'Chưa cấp quyền truy cập máy ảnh. Bạn có thể kích hoạt lại bất cứ lúc nào ở đây.',
-  'onboarding.camera.enable': 'Bật máy ảnh',
-  'onboarding.camera.hint':
-    'Máy ảnh giúp bạn chụp ảnh quần áo. Tủ quần áo vẫn hoạt động nếu không có nó.',
     'onboarding.start': 'Bắt đầu →',
          // Welcome (first-run orientation — M3-16).
          'welcome.title': 'Chào mừng bạn đến với VirtualWardrobe',

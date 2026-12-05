@@ -1,0 +1,11 @@
+# This directory vendors @imgly/background-removal@1.7.0 runtime assets on demand
+# via `npm run fetch:imgly` (verified by SRI — see docs/bg-removal-assets.md).
+#
+# The heavy WASM + model bytes are content-addressed (named by their SHA-256) and
+# gitignored; the committed integrity pins are:
+#   resources.json — the authoritative asset manifest
+#   SHA256SUMS     — every chunk's SHA-256 + the manifest keystone
+#
+# Regenerate the pins when @imgly/background-removal is upgraded:
+#   shasum -a 256 public/bg-removal/resources.json   # -> new RESOURCES_JSON_SHA256
+#   npm run fetch:imgly

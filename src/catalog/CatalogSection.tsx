@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import { r, type StoreItem } from '@/store';
+import { r, type StoreItem, type AppError } from '@/store';
 import { PLACEHOLDER_URIS } from '@/catalog/placeholders';
 import { useI18n } from '@/i18n/useI18n';
 import { WARDROBE_HREF, studioHref } from '@/navigation/routes';
@@ -26,6 +26,7 @@ export default function CatalogSection() {
   const { t } = useI18n();
   const [items, setItems] = useState<StoreItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<AppError | null>(null);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   // A catalog action copies a StoreItem into a real Item before navigating; this
   // in-flight latch drops a double-tap so we never insert twice / stack two screens
@@ -34,13 +35,21 @@ export default function CatalogSection() {
   const inFlight = useRef(false);
 
   const load = useCallback(async () => {
-    const list = await r.listStoreItems();
-    setItems(list);
+    // #115: listStoreItems returns a Result — surface a typed failure (and log it)
+    // instead of letting a store error crash the section.
+    const res = await r.listStoreItems();
+    if (res.ok) {
+      setItems(res.value);
+      setError(null);
+    } else {
+      setError(res.error);
+      console.error('catalog load', res.error);
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    load().catch((e) => console.error('catalog load', e));
+    void load();
   }, [load]);
 
   // "Add to wardrobe" copies the catalog entry into a real user Item (distinct
@@ -56,7 +65,15 @@ export default function CatalogSection() {
         tags: ['catalog'],
         imagePath: entry.imagePaths[0] ?? '',
       });
-      setCopiedId(inserted.id);
+      // #115: a failed copy is surfaced (not crashed through); the latch still
+      // releases in the finally so the user can retry.
+      if (!inserted.ok) {
+        setError(inserted.error);
+        console.error('catalog add failed', inserted.error);
+        return;
+      }
+      setError(null);
+      setCopiedId(inserted.value.id);
       router.replace(WARDROBE_HREF);
     } finally {
       inFlight.current = false;
@@ -76,7 +93,12 @@ export default function CatalogSection() {
         tags: ['catalog'],
         imagePath: entry.imagePaths[0] ?? '',
       });
-      router.push(studioHref(inserted.id));
+      if (!inserted.ok) {
+        setError(inserted.error);
+        console.error('catalog try-on failed', inserted.error);
+        return;
+      }
+      router.push(studioHref(inserted.value.id));
     } finally {
       inFlight.current = false;
     }
@@ -131,7 +153,9 @@ export default function CatalogSection() {
   return (
     <View style={styles.section}>
       <Text style={styles.header}>{t('catalog.header')}</Text>
-      {items.length === 0 ? (
+      {error ? (
+        <Text style={styles.errorText}>{error.message}</Text>
+      ) : items.length === 0 ? (
         <Text style={styles.emptyText}>
           {loading ? t('common.loading') : t('catalog.empty')}
         </Text>
@@ -200,5 +224,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     textAlign: 'center',
     marginTop: 40,
+  },
+  errorText: {
+    color: '#cf222e',
+    fontSize: 13,
+    textAlign: 'center',
+    marginTop: 20,
   },
 });

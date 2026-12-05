@@ -1,5 +1,6 @@
 import type { NewItem } from '@/store';
 import type { CaptureResult } from '@/capture';
+import { DEFAULT_COLOR } from '@/wardrobe/palette';
 
 // The add-item flow, extracted so it unit-tests without a store or a router.
 //
@@ -38,7 +39,7 @@ export function buildDraftFromCapture(
     return {
         type: 'other',
         name: 'New item',
-        color: 'unknown',
+        color: DEFAULT_COLOR,
         tags,
         imagePath: result.uri,
         thumbnailPath: result.uri,
