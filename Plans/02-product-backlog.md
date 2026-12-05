@@ -256,9 +256,9 @@ is `To Do`.
 - Update the relevant row or concise status note in this backlog as part of the same branch/PR; do
   not duplicate the full issue specification here.
 - Commit the scoped implementation and backlog update, then open a PR to `main` that links the issue
-  and reports the checks run. Request automerge only when repository settings support it and required
-  checks/reviews pass; never bypass a gate or change repository settings. If automerge is unavailable,
-  leave the PR open and record the blocker.
+  and reports the checks run. Autonomous runs may request automerge only when repository settings
+  support it and required checks/reviews pass; they must not bypass gates or change repository
+  settings. Interactive sessions may change repository settings when the user explicitly requests it.
 
 ## M7 · UX Refinement — ✅ Shipped (completed 2026-09-27)
 

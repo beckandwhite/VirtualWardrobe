@@ -9,3 +9,28 @@ pull_request_rules:
       merge:
         method: squash
         commit_message_template: "{{ title }} (#{{ number }})"
+  - name: auto-merge low-risk Renovate updates after CI passes
+    conditions:
+      - author=app/renovate
+      - label=automerge
+      - check-success=Quality and dependency security
+      - check-success=Jest tests and coverage
+      - check-success=Web smoke (Playwright)
+      - check-success=CodeQL
+      - check-success=Dependency review
+    actions:
+      merge:
+        method: squash
+        commit_message_template: "{{ title }} (#{{ number }})"
+  - name: auto-merge Dependabot security updates after CI passes
+    conditions:
+      - author=dependabot[bot]
+      - check-success=Quality and dependency security
+      - check-success=Jest tests and coverage
+      - check-success=Web smoke (Playwright)
+      - check-success=CodeQL
+      - check-success=Dependency review
+    actions:
+      merge:
+        method: squash
+        commit_message_template: "{{ title }} (#{{ number }})"
