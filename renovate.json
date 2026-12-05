@@ -5,6 +5,32 @@
   ],
   "packageRules": [
     {
+      "description": "Hold TypeScript below v7 until typescript-eslint and ts-jest support TS 7",
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7.0.0"
+    },
+    {
+      "description": "Hold ESLint below v10 until eslint-config-expo / eslint-plugin-react support ESLint 10",
+      "matchPackageNames": [
+        "eslint"
+      ],
+      "allowedVersions": "<10.0.0"
+    },
+    {
+      "description": "Do not independently bump Expo-SDK-pinned packages (upgrade via `npx expo install --fix`)",
+      "matchPackageNames": [
+        "react",
+        "react-dom",
+        "react-native",
+        "react-native-reanimated",
+        "react-native-worklets",
+        "@react-native/jest-preset"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Queue low-risk dependency updates for auto-merge after CI passes",
       "matchUpdateTypes": [
         "patch",
