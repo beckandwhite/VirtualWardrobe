@@ -10,6 +10,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useItems } from '@/store';
 import { applyFilters, type FilterCriteria } from '@/wardrobe';
+import { GARMENT_CATEGORIES, COLOR_SWATCHES } from '@/wardrobe/palette';
 import { emptyStateVariant, hasActiveCriteria } from '@/wardrobe/emptyState';
 import { useI18n } from '@/i18n/useI18n';
 import CatalogSection from '@/catalog/CatalogSection';
@@ -26,28 +27,9 @@ import { useGuardedPush } from '@/navigation/useGuardedPush';
 // sections ("Record your own clothes" / "Catalog") share one scroll. The two data
 // paths stay distinct: this list holds real `Item`s; CatalogSection holds
 // `StoreItem`s with their own add-to-wardrobe / try-on handlers.
-
-const CATEGORIES = [
-  'top',
-  'bottom',
-  'dress',
-  'outerwear',
-  'shoes',
-  'other',
-] as const;
-
-const SWATCH = [
-  { name: 'white', hex: '#ffffff' },
-  { name: 'black', hex: '#111111' },
-  { name: 'gray', hex: '#9aa0a6' },
-  { name: 'red', hex: '#d64545' },
-  { name: 'blue', hex: '#4a6cd4' },
-  { name: 'green', hex: '#3f9d5a' },
-  { name: 'brown', hex: '#7a5230' },
-  { name: 'pink', hex: '#d47ba0' },
-  { name: 'yellow', hex: '#e3b53e' },
-  { name: 'unknown', hex: '#dddddd' },
-];
+// The category + color palettes are the shared `GARMENT_CATEGORIES` / `COLOR_SWATCHES`
+// (src/wardrobe/palette.ts), so the browse filter and the item editor offer the same
+// options. Issue #176.
 
 export default function WardrobeScreen() {
   const { items, loading, reload } = useItems();
@@ -101,7 +83,7 @@ export default function WardrobeScreen() {
       />
 
       <View style={styles.chips}>
-        {CATEGORIES.map((c) => (
+        {GARMENT_CATEGORIES.map((c) => (
           <TouchableOpacity
             key={c}
             activeOpacity={0.7}
@@ -124,7 +106,7 @@ export default function WardrobeScreen() {
       </View>
 
       <View style={styles.chips}>
-        {SWATCH.map((c) => (
+        {COLOR_SWATCHES.map((c) => (
           <TouchableOpacity
             key={c.name}
             activeOpacity={0.7}

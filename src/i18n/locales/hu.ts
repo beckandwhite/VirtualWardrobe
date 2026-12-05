@@ -15,15 +15,6 @@ export const hu: Dict = {
   'onboarding.welcome': 'Üdvözöljük a VirtualWardrobe-ben',
   'onboarding.body':
     'Próbáljon ki ruhákat a fényképeiből és egy válogatott katalógusból — mindezt az eszközén, semmi sem kerül feltöltésre.',
-  'onboarding.camera': 'Kamera',
-  'onboarding.camera.granted': '✓ Kamera hozzáférés engedélyezve',
-  'onboarding.camera.denied':
-    'A kamera engedélye megtagadva. Engedélyezze újra az eszköz beállításaiban, ha használni szeretné a kamerát; a képek továbbra is megnyithatók.',
-  'onboarding.camera.notgranted':
-    'A kamera hozzáférése nem engedélyezett. Bármikor újra engedélyezheti innen.',
-  'onboarding.camera.enable': 'Kamera engedélyezése',
-  'onboarding.camera.hint':
-    'A kamera segítségével fényképezheti le a ruhákat. A szekrény működik nélküle is.',
     'onboarding.start': 'Kezdés →',
      // Welcome (first-run orientation — M3-16).
     'welcome.title': 'Üdvözöljük a VirtualWardrobe-ben',

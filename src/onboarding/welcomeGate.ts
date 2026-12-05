@@ -1,5 +1,6 @@
 // M3-16 / M7-1 first-run welcome gate, extracted so the entry routing decision is
-// unit-testable without expo-router (mirrors entryRedirect.ts / D29.2).
+// unit-testable without expo-router (per the D29.2 pattern; the M0-4 first-run
+// entry branch it superseded is now retired — see D44.2).
 //
 // The entry screen (`app/index.tsx`) reads:
 //    - `has_seen_welcome` (M3-16 product orientation, shown at most once)

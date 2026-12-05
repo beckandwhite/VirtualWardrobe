@@ -5,6 +5,7 @@ import type { TryOn, ItemCategory } from '@/store';
 import { exportTryOn, downloadDataUri, type ExportOutput } from './export';
 import { serializeTransform } from './transform';
 import type { Transform } from '@/pose';
+import { DEFAULT_COLOR } from '@/wardrobe/palette';
 
 /**
  * M3-2 unified share sheet. Both the studio (M2-3) and the Looks gallery call
@@ -112,7 +113,7 @@ export async function persistLook(
       const inserted = await r.insertItem({
         type: garment.type,
         name: garment.name,
-        color: 'unknown',
+        color: DEFAULT_COLOR,
         tags: ['catalog'],
         imagePath: garment.imagePath,
        });

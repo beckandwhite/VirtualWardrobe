@@ -2,8 +2,12 @@
 
 **Issue:** [#124 — security(ci): triage and block npm audit high-severity advisories](https://github.com/beckandwhite/VirtualWardrobe/issues/124)
 **Date:** 2026-11-29
-**Status:** Triaged. CI gate is blocking on un-triaged high/critical; the only
-surviving high/critical advisory is explicitly accepted below.
+**Status:** Triaged. **CI gate is GREEN.** The 2026-11-29 un-triaged
+high/critical pair (`cross-spawn` critical, `ws` high) slipped past the
+2026-11-29 triage and turned the gate RED; it was fixed on 2026-12-04 via a
+non-breaking `npm audit fix` (ledger rows #9–#10). The only surviving
+high/critical advisory — `zod` / `@imgly/background-removal`
+(GHSA-mrhx-c7xc-m3w5) — remains explicitly accepted below.
 
 ## Why this exists
 
@@ -53,6 +57,8 @@ advisories have no assigned CVE; the GHSA id is the authoritative reference).
 | 6 | `zod` (transitive) | high | GHSA-mrhx-c7xc-m3w5 · CWE-770 (memory exhaustion on oversized constrained collections), CVSS 7.5 | 4.6.6 | ❌ 3 → 4 is a breaking major | **accept** — `auditIgnore` |
 | 7 | `@imgly/background-removal` (direct) | high | GHSA-mrhx-c7xc-m3w5 (via `zod`, #6) | @imgly 1.1.5 | ❌ major downgrade of a security-sensitive module | **accept** — `auditIgnore` (#6) |
 | 8 | `minimatch` / `@expo/fingerprint` / `expo` (prod) | moderate | GHSA-g3hv-75wg-m249 · CWE-405 (ReDoS, ≥7.0.0 <11.0.1) | expo major (52.0.49 per npm) | ❌ requires an Expo SDK major | **accept/monitor** (below threshold) |
+| 9 | `cross-spawn` (transitive — eslint, @expo/cli, jest→execa) | critical | GHSA-ghv9-86vm-4v8m · CWE-78 (cmd injection on Windows when spawning `.bat`); GHSA-m6qr-m48x-3xhh · CWE-88 (arg injection on Windows via backslash before a double-quote) | 7.1.2 | ✅ 7.0.6 → 7.1.2 (patch, dev/build tooling only) | **fix** — `npm audit fix` (non-breaking) |
+| 10 | `ws` (transitive — metro, @react-native/dev-middleware, react-devtools-core, jsdom) | high | GHSA-37g9-w4hg-h9qr · CWE-400/770 (memory-exhaustion DoS via unbounded automatic pong responses), CVSS 7.5 | 8.23.1 / 7.5.14 | ✅ 8.21.3 → 8.23.1, 7.5.13 → 7.5.14 (patch, Metro dev server + jsdom test env only) | **fix** — `npm audit fix` (non-breaking) |
 
 ### Fixes applied (AC2)
 
@@ -66,9 +72,21 @@ advisories have no assigned CVE; the GHSA id is the authoritative reference).
   dependency version is changed**.
 - **`npm audit fix`** (non-breaking only) resolved the `@typescript-eslint/*`
   moderate cluster (#5) to 8.74.0 with `minimatch@11.0.9`.
+- **`npm audit fix` (2026-12-04 re-triage, closes #177)** — the `cross-spawn`
+  critical (#9) and `ws` high (#10) advisories slipped past the 2026-11-29
+  triage and turned the gate RED. A non-breaking `npm audit fix` (no `--force`,
+  `package.json` **unchanged**) resolved them: `cross-spawn` 7.0.6 → 7.1.2 and
+  `ws` 8.21.3 → 8.23.1 (plus nested `ws` 7.5.13 → 7.5.14). The same run swept
+  in the non-breaking transitive companions `terser` 5.51.2 → 5.51.4,
+  `node-forge` 1.4.3 → 1.4.4, and `babel-plugin-istanbul` 8.0.0 → 8.0.2 — all
+  dev/build tooling below the high/critical threshold. The only high/critical
+  `npm audit fix` will *not* apply without `--force` is `zod` (#6,
+  GHSA-mrhx-c7xc-m3w5): its fix is a breaking major (an `@imgly/background-removal`
+  downgrade to 1.1.5), so it stays accepted via `auditIgnore`. No runtime
+  dependency version was changed.
 
-Both were verified with `npm run typecheck`, `npm run lint`, and the full Jest
-suite after each change (see Verification).
+Each change was verified with `npm run typecheck`, `npm run lint`, and the full
+Jest suite after the change (see Verification).
 
 ### Accepted (AC3) — `auditIgnore`
 
@@ -104,7 +122,7 @@ Run on a clean `npm ci`:
 
 - `npm run typecheck` → **exit 0**
 - `npm run lint` → **exit 0**
-- `npm test` (Jest) → **325 passed, 0 failed, 33 suites**
+- `npm test` (Jest) → **356 passed, 0 failed, 37 suites** (re-verified 2026-12-04)
 - CI gate (the triaged step) → **exit 0** with `GHSA-mrhx-c7xc-m3w5` allowlisted;
   verified to **exit 1** when the allowlist is emptied (the two high advisories are
   then reported as un-triaged), proving `continue-on-error: false` is meaningful.
