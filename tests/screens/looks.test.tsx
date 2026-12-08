@@ -28,6 +28,13 @@
  * chips' own handlers — the same child-Text press pattern WardrobeScreen's tests
  * use. This keeps the tests free of any source change.
  *
+ * RNTL 14.x (the version CI installs via `npm ci` from the lockfile) made
+ * `render()` asynchronous, so every render is awaited, matching item/studio/me.
+ * LooksScreen fires an async load in its mount effect (useEffect → load() →
+ * r.listTryOns() → setLooks/setLoading); `await waitFor(...)` flushes that load
+ * inside act, exactly as the other screen tests do. The loading test keeps the
+ * read pending so the loading hint can be asserted before resolution.
+ *
  * Mock pattern follows capture.test.tsx / item.test.tsx: each jest.mock factory
  * creates its own jest.fn() (babel jest-hoist only hoists declarations, not chained
  * initializers, so outer-scope references inside a factory are unreliable); the
@@ -93,8 +100,10 @@ function makeLook(overrides: Partial<TryOn> = {}): TryOn {
 
 describe('LooksScreen', () => {
   beforeEach(() => {
+    // clearAllMocks wipes call records but leaves implementations, so each test
+    // installs its own load stub explicitly; the default below is only a safety
+    // net for a test that forgets to seed the store.
     jest.clearAllMocks();
-    // Sensible default so a test that forgets to seed the store still resolves.
     mockListTryOns.mockResolvedValue({ ok: true, value: [] });
   });
 
@@ -103,20 +112,22 @@ describe('LooksScreen', () => {
   it('renders a card for each look returned by the store', async () => {
     const looks = [makeLook({ id: 1, itemId: 42 }), makeLook({ id: 2, itemId: 7 })];
     mockListTryOns.mockResolvedValue({ ok: true, value: looks });
-    const { getByText, getAllByText } = render(<LooksScreen />);
-    await waitFor(() => expect(mockListTryOns).toHaveBeenCalled());
-    // One caption + one Share + one Delete chip per look.
-    expect(getAllByText('looks.caption')).toHaveLength(2);
-    expect(getAllByText('common.share')).toHaveLength(2);
-    expect(getAllByText('common.delete')).toHaveLength(2);
-    expect(getByText('looks.header')).toBeTruthy();
+    const { getByText, getAllByText } = await render(<LooksScreen />);
+    // Wait for the mount load to settle, then assert one caption + Share + Delete
+    // chip per look.
+    await waitFor(() => {
+      expect(getAllByText('looks.caption')).toHaveLength(2);
+      expect(getAllByText('common.share')).toHaveLength(2);
+      expect(getAllByText('common.delete')).toHaveLength(2);
+      expect(getByText('looks.header')).toBeTruthy();
+    });
   });
 
   // ── AC2 — empty state (and the loading half of it) ───────────────────────────
 
   it('shows the empty-state message when the store returns no looks', async () => {
     mockListTryOns.mockResolvedValue({ ok: true, value: [] });
-    const { getByText, queryByText } = render(<LooksScreen />);
+    const { getByText, queryByText } = await render(<LooksScreen />);
     // After the read resolves with an empty list, the empty message is shown…
     await waitFor(() => expect(getByText('looks.empty')).toBeTruthy());
     // …and no card rendered (not a blank screen, a real empty state).
@@ -126,21 +137,18 @@ describe('LooksScreen', () => {
   });
 
   it('shows the loading hint while the look list is being fetched', async () => {
-    // A read that never resolves keeps the screen in its loading state.
-    const deferred = { resolve: jest.fn(), promise: null as Promise<{ ok: true; value: TryOn[] }> };
-    deferred.promise = new Promise((resolve) => {
-      deferred.resolve = resolve;
-    });
-    mockListTryOns.mockReturnValue(deferred.promise);
-    const { getByText, queryByText, unmount } = render(<LooksScreen />);
+    // A read that stays pending keeps the screen in its loading state.
+    let resolveLoad!: (value: { ok: true; value: TryOn[] }) => void;
+    mockListTryOns.mockImplementation(
+      () => new Promise((res) => { resolveLoad = res; }),
+    );
+    const { getByText, queryByText, unmount } = await render(<LooksScreen />);
     // Before the read resolves, the loading hint is shown (not the empty state).
     expect(getByText('common.loading')).toBeTruthy();
     expect(queryByText('looks.empty')).toBeNull();
-    // Let the (now-resolved) read flush its state update inside act, then unmount
-    // so nothing updates after the test.
-    await act(async () => {
-      deferred.resolve({ ok: true, value: [] });
-    });
+    // Resolve the read inside act so the final update is wrapped, then unmount so
+    // nothing updates after the test.
+    await act(async () => { resolveLoad({ ok: true, value: [] }); });
     unmount();
   });
 
@@ -161,12 +169,13 @@ describe('LooksScreen', () => {
     });
     mockDeleteLook.mockResolvedValue(undefined);
 
-    const { getByText, queryByText } = render(<LooksScreen />);
+    const { getByText, queryByText } = await render(<LooksScreen />);
     await waitFor(() => expect(getByText('common.delete')).toBeTruthy());
-    fireEvent.press(getByText('common.delete'));
-    await waitFor(() => expect(mockDeleteLook).toHaveBeenCalledWith(5));
-    // The list reloaded and the deleted look is gone.
+    // Pressing Delete runs remove(5): await deleteLook(5), then load() (a 2nd read).
+    await fireEvent.press(getByText('common.delete'));
+    // The reload returned no looks, so the card is gone.
     await waitFor(() => expect(queryByText('common.delete')).toBeNull());
+    expect(mockDeleteLook).toHaveBeenCalledWith(5);
     expect(mockListTryOns).toHaveBeenCalledTimes(2);
   });
 
@@ -174,20 +183,30 @@ describe('LooksScreen', () => {
 
   it('keeps the look in the list when deleteLook rejects', async () => {
     const look = makeLook({ id: 5, itemId: 42 });
-    // The current remove() path has no try/catch, so the press's returned promise
-    // rejects. Observing it (fireEvent.press returns the handler's promise) is how
-    // we assert the delete-error contract without an unhandled-rejection failure.
-    // This also documents that no error notice is surfaced — the AC's "error notice"
-    // is not implemented; the observable behaviour is that the failed delete skips
-    // the reload, so the item stays in the list.
-    mockDeleteLook.mockRejectedValue(new Error('db lock'));
+    // The current remove() path has no try/catch, and the delete chip is
+    // fire-and-forget (onPress={() => remove(id)}), so the press's returned promise
+    // rejects with the delete error. We observe it inside act() via try/catch: a bare
+    // fire-and-forget rejection is flagged by jest as an unhandled rejection, but
+    // wrapping the press in act() keeps it observed. This also documents that no error
+    // notice is surfaced — the AC's "error notice" is not implemented: the failed
+    // delete skips the reload, so the look stays in the list.
     mockListTryOns.mockResolvedValue({ ok: true, value: [look] });
+    mockDeleteLook.mockRejectedValue(new Error('db lock'));
 
-    const { getByText, queryByText } = render(<LooksScreen />);
+    const { getByText, queryByText } = await render(<LooksScreen />);
     await waitFor(() => expect(getByText('common.delete')).toBeTruthy());
-    await expect(fireEvent.press(getByText('common.delete'))).rejects.toThrow('db lock');
-    // deleteLook was reached, but the await threw before load() ran, so the list was
-    // never reloaded and the look is still on screen.
+    let err: unknown;
+    await act(async () => {
+      try {
+        await fireEvent.press(getByText('common.delete'));
+      } catch (e) {
+        err = e;
+      }
+    });
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('db lock');
+    // deleteLook was reached, but the await threw before load() ran, so the list
+    // was never reloaded and the look is still on screen.
     expect(mockDeleteLook).toHaveBeenCalledWith(5);
     expect(mockListTryOns).toHaveBeenCalledTimes(1);
     expect(queryByText('common.delete')).toBeTruthy();
@@ -204,9 +223,10 @@ describe('LooksScreen', () => {
       output: { kind: 'composite', outputPath: 'file:///out.png' },
     });
 
-    const { getByText } = render(<LooksScreen />);
+    const { getByText } = await render(<LooksScreen />);
     await waitFor(() => expect(getByText('common.share')).toBeTruthy());
-    fireEvent.press(getByText('common.share'));
+    // Pressing Share runs reShare: await shareLook(look) then setNotice(looks.shared).
+    await fireEvent.press(getByText('common.share'));
     await waitFor(() => expect(getByText('looks.shared')).toBeTruthy());
     expect(mockShareLook).toHaveBeenCalledWith(look);
   });
@@ -221,9 +241,10 @@ describe('LooksScreen', () => {
       error: 'boom',
     });
 
-    const { getByText } = render(<LooksScreen />);
+    const { getByText } = await render(<LooksScreen />);
     await waitFor(() => expect(getByText('common.share')).toBeTruthy());
-    fireEvent.press(getByText('common.share'));
+    // Pressing Share runs reShare: await shareLook(look) then setNotice(shareFailed).
+    await fireEvent.press(getByText('common.share'));
     await waitFor(() => expect(getByText('looks.shareFailed')).toBeTruthy());
     expect(mockShareLook).toHaveBeenCalledWith(look);
   });
@@ -233,11 +254,11 @@ describe('LooksScreen', () => {
   it('navigates to the studio with the look’s item id when a card is pressed', async () => {
     const look = makeLook({ id: 9, itemId: 42 });
     mockListTryOns.mockResolvedValue({ ok: true, value: [look] });
-    const { getByText } = render(<LooksScreen />);
+    const { getByText } = await render(<LooksScreen />);
     await waitFor(() => expect(getByText('looks.caption')).toBeTruthy());
     // Pressing the caption fires the card's onPress (nearest-ancestor press) →
     // reopen() → the guarded push to the canonical studio deep link for the item.
-    fireEvent.press(getByText('looks.caption'));
+    await fireEvent.press(getByText('looks.caption'));
     expect(mockPush).toHaveBeenCalledWith(studioHref(look.itemId));
     expect(mockPush).toHaveBeenCalledWith('/studio?id=42');
     // The studio re-applies the stored transform on mount; this screen only
