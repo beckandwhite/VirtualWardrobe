@@ -422,11 +422,15 @@ describe('M4-1 · repository / SQLite regressions', () => {
            expect(row.imagePaths).toEqual([]);
            });
 
-        it('drops empty path fragments but keeps non-empty ones stored in the row', async () => {
-           seedStore(db.tables, { id: 5, source: 'catalog', name: 'Weird', category: 'top', color: 'x', image_paths: 'a||b|', specs: null, created_at: '2020-01-01T00:00:00Z' });
-           const out = await value(r.listStoreItems());
-           expect(out[0].imagePaths).toEqual(['a', 'b']);
-            });
+        it('round-trips an image path containing a pipe through the JSON row (#114 fix)', async () => {
+           const row = await value(r.insertStoreItem({
+              name: 'Pipe Path',
+              category: 'top',
+              color: 'x',
+              imagePaths: ['a|b.png', 'c.png'],
+             }));
+           expect(row.imagePaths).toEqual(['a|b.png', 'c.png']);
+           });
 
         // M9 #122 · catalog free-text sanitisation at the store boundary.
         // insertStoreItem is the ONLY writer to store_items; it now routes name,
@@ -531,19 +535,16 @@ describe('M4-1 · repository / SQLite regressions', () => {
 
     // ── Suite E · serialization helpers & edge conditions ──────────────────────
     describe('serialization & edge conditions', () => {
-        it('round-trips tags through the comma-delimited row (trim + drop empties)', async () => {
-           seedItem(db.tables, {
-              id: 9,
+        it('round-trips a tag containing a comma through the JSON row (#114 fix)', async () => {
+           const item = await value(r.insertItem({
+              name: 'Comma Tag',
               type: 'top',
-              name: 'Messy',
-              color: 'x',
-              tags: '  a ,,,  b  , ,',
-              image_path: 'p',
-              thumbnail_path: null,
-              created_at: '2020-01-01T00:00:00Z',
-             });
-           const got = await value(r.getItem(9));
-           expect(got?.tags).toEqual(['a', 'b']);
+              color: 'white',
+              tags: ['a,b', 'c,d'],
+              imagePath: 'p',
+             }));
+           const got = await value(r.getItem(item.id));
+           expect(got?.tags).toEqual(['a,b', 'c,d']);
            });
 
         it('an empty stored tags row yields an empty array', async () => {
@@ -551,7 +552,7 @@ describe('M4-1 · repository / SQLite regressions', () => {
            expect((await value(r.getItem(10)))?.tags).toEqual([]);
            });
 
-        it('round-trips path arrays through the pipe-delimited row', async () => {
+        it('round-trips path arrays through the JSON row', async () => {
            const row = await value(r.insertStoreItem({ name: 'Multi', category: 'top', color: 'x', imagePaths: ['a', 'b', 'c'] }));
            expect(row.imagePaths).toEqual(['a', 'b', 'c']);
            });

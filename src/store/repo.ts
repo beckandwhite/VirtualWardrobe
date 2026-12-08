@@ -31,17 +31,13 @@ async function guard<T>(fn: () => Promise<T>, code: string): Promise<Result<T>> 
 function nowIso(): string {
    return new Date().toISOString();
 }
-function tagsToRow(tags: string[]): string {
-   return tags.join(',');
-}
-function rowToTags(raw: string): string[] {
-   return raw ? raw.split(',').map((t) => t.trim()).filter(Boolean) : [];
-}
-function pathsToRow(paths: string[]): string {
-   return paths.join('|');
-}
-function rowToPaths(raw: string): string[] {
-   return raw ? raw.split('|').filter(Boolean) : [];
+// M8-2 / #114: `tags` and `image_paths` are stored as JSON arrays (e.g.
+// '["a,b","c"]'), so a tag containing a comma — or an image path containing '|'
+// — survives intact. Empty / missing / legacy values read back as [].
+function parseStringList(raw: string | null | undefined): string[] {
+   if (!raw) return [];
+   const parsed = JSON.parse(raw);
+   return Array.isArray(parsed) ? parsed : [];
 }
 
 interface ItemRow {
@@ -60,7 +56,7 @@ function rowToItem(row: ItemRow): Item {
       type: row.type,
       name: row.name,
       color: row.color,
-      tags: rowToTags(row.tags),
+      tags: parseStringList(row.tags),
       imagePath: row.image_path,
       thumbnailPath: row.thumbnail_path,
       createdAt: row.created_at,
@@ -122,7 +118,7 @@ function build(): Repo {
       const db = await readyDb();
       const res = await db.runAsync(
       'INSERT INTO items (type, name, color, tags, image_path, thumbnail_path, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [input.type, name, color, tagsToRow(tags ?? []), input.imagePath, input.thumbnailPath ?? null, nowIso()],
+      [input.type, name, color, JSON.stringify(tags ?? []), input.imagePath, input.thumbnailPath ?? null, nowIso()],
       );
       const id = res.lastInsertRowId;
       const row = await db.getFirstAsync<ItemRow>('SELECT * FROM items WHERE id = ?', [id]);
@@ -140,7 +136,7 @@ function build(): Repo {
         if (name !== undefined) await db.runAsync('UPDATE items SET name = ? WHERE id = ?', [name, id]);
         if (color !== undefined) await db.runAsync('UPDATE items SET color = ? WHERE id = ?', [color, id]);
         if (patch.type !== undefined) await db.runAsync('UPDATE items SET type = ? WHERE id = ?', [patch.type, id]);
-        if (tags !== undefined) await db.runAsync('UPDATE items SET tags = ? WHERE id = ?', [tagsToRow(tags), id]);
+        if (tags !== undefined) await db.runAsync('UPDATE items SET tags = ? WHERE id = ?', [JSON.stringify(tags), id]);
         if (patch.thumbnailPath !== undefined) await db.runAsync('UPDATE items SET thumbnail_path = ? WHERE id = ?', [patch.thumbnailPath, id]);
         });
       }
@@ -174,7 +170,7 @@ function build(): Repo {
         name: row.name,
         category: row.category,
         color: row.color,
-        imagePaths: rowToPaths(row.image_paths),
+        imagePaths: parseStringList(row.image_paths),
         specs: row.specs,
         createdAt: row.created_at,
         }));
@@ -190,7 +186,7 @@ function build(): Repo {
       const db = await readyDb();
       const res = await db.runAsync(
        'INSERT INTO store_items (source, name, category, color, image_paths, specs, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-       ['catalog', name, input.category, color, pathsToRow(input.imagePaths), specs ?? null, nowIso()],
+       ['catalog', name, input.category, color, JSON.stringify(input.imagePaths), specs ?? null, nowIso()],
        );
       const id = res.lastInsertRowId;
       const row = await db.getFirstAsync<StoreItemRow>('SELECT * FROM store_items WHERE id = ?', [id]);
@@ -201,7 +197,7 @@ function build(): Repo {
         name: row.name,
         category: row.category,
         color: row.color,
-        imagePaths: rowToPaths(row.image_paths),
+        imagePaths: parseStringList(row.image_paths),
         specs: row.specs,
         createdAt: row.created_at,
        };
