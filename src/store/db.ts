@@ -56,7 +56,7 @@ export interface TryOn {
    createdAt: string;
 }
 
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 let initialized = false;
@@ -74,6 +74,18 @@ export async function initStore(): Promise<void> {
       initializationPromise = initializeStore();
    }
    return initializationPromise;
+}
+
+// M8-2 / #114 — migration v1 → v2. Rewrites a legacy comma/pipe-delimited
+// string into a JSON array. A value that already starts with '[' (a '[]'
+// default on a fresh install, or a row left by a partial prior migration) is
+// treated as JSON and left untouched, so the rewrite is idempotent and
+// crash-safe: re-running it never corrupts an already-migrated row.
+function toJsonList(raw: string | null | undefined, delimiter: string): string {
+   const text = (raw ?? '').trim();
+   if (!text) return '[]';
+   if (text.startsWith('[')) return text; // already JSON — leave it as-is
+   return JSON.stringify(text.split(delimiter).map((s) => s.trim()).filter(Boolean));
 }
 
 async function initializeStore(): Promise<void> {
@@ -104,7 +116,7 @@ async function initializeStore(): Promise<void> {
         type TEXT NOT NULL,
         name TEXT NOT NULL,
         color TEXT NOT NULL,
-        tags TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
         image_path TEXT NOT NULL,
         thumbnail_path TEXT,
         created_at TEXT NOT NULL
@@ -115,7 +127,7 @@ async function initializeStore(): Promise<void> {
         name TEXT NOT NULL,
         category TEXT NOT NULL,
         color TEXT NOT NULL,
-        image_paths TEXT NOT NULL DEFAULT '',
+        image_paths TEXT NOT NULL DEFAULT '[]',
         specs TEXT,
         created_at TEXT NOT NULL
        );
@@ -133,7 +145,24 @@ async function initializeStore(): Promise<void> {
         created_at TEXT NOT NULL
        );
    `);
-        await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', ['schema_version', String(SCHEMA_VERSION)]);
-     }
+    }
+
+    // v2 (#114) — rewrite the legacy comma/pipe-delimited `tags` and
+    // `image_paths` columns into JSON arrays so a tag containing a comma, or an
+    // image path containing '|', survives intact.
+    if (current < 2) {
+        const items = await db.getAllAsync<{ id: number; tags: string }>('SELECT id, tags FROM items');
+        for (const item of items) {
+            await db.runAsync('UPDATE items SET tags = ? WHERE id = ?', [toJsonList(item.tags, ','), item.id]);
+        }
+        const storeItems = await db.getAllAsync<{ id: number; image_paths: string }>('SELECT id, image_paths FROM store_items');
+        for (const storeItem of storeItems) {
+            await db.runAsync('UPDATE store_items SET image_paths = ? WHERE id = ?', [toJsonList(storeItem.image_paths, '|'), storeItem.id]);
+        }
+    }
+
+    // Stamp the version the migrations actually reached, once per successful run.
+    await db.runAsync('INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)', ['schema_version', String(SCHEMA_VERSION)]);
+
    initialized = true;
 }
