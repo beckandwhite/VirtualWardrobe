@@ -90,7 +90,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 }
 
 // System-language BCP-47 prefix -> known locale, or undefined (use default).
-function systemLocalePrefix(): string | undefined {
+// Exported (not private) so the pure mapping can be unit-tested directly in the
+// node `logic` project (tests/i18n/useI18n.test.ts) without mounting React.
+export function systemLocalePrefix(): string | undefined {
   // `settings` is RN's global; guarded so the pure core stays expo-free and the
   // hook degrades to the default locale when the global is absent (tests/web).
   const raw = (globalThis as { settings?: { locale?: string } }).settings?.locale;
