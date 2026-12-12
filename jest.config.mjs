@@ -33,6 +33,7 @@ export default {
       displayName: 'logic',
       testEnvironment: 'node',
       testMatch: ['<rootDir>/tests/**/*.test.ts'],
+      testPathIgnorePatterns: ['<rootDir>/tests/studio/useStudio.test.ts'],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
       },
@@ -63,6 +64,7 @@ export default {
         // tests/i18n/ per the issue but runs through this project.
         '<rootDir>/tests/screens/**/*.test.tsx',
         '<rootDir>/tests/i18n/**/*.test.tsx',
+        '<rootDir>/tests/studio/useStudio.test.ts',
         // #117's ErrorBoundary test is a RNTL component test that lives under
         // tests/components/ per the issue, so it runs through this project too.
         '<rootDir>/tests/components/**/*.test.tsx',
