@@ -1,574 +1,158 @@
-// The react-hooks/immutability rule flags shared-value `.value =` writes as
-// "modifying a variable React considers immutable", but Reanimated shared values
-// are the explicit exception — their whole contract is that `.value` is mutated.
-/* eslint-disable react-hooks/immutability */
 import {
   Image,
-  PanResponder,
   Text,
   View,
   StyleSheet,
   TouchableOpacity,
-  type ImageSourcePropType,
 } from 'react-native';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import Animated from 'react-native-reanimated';
 import { Slider } from '@/studio/Slider';
 import { FilePickerButton } from '@/capture/FilePickerButton';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  useAnimatedReaction,
-  withTiming,
-  runOnJS,
-} from 'react-native-reanimated';
-import { r, type Item, type StoreItem, type TryOn } from '@/store';
-import { createPoseProvider, safeEstimate } from '@/pose';
-import {
-  autoTransformFor,
-  clampTransform,
-  IDENTITY_TRANSFORM,
-  SCALE_MIN,
-  SCALE_MAX,
-  ROTATION_MIN,
-  ROTATION_MAX,
-} from '@/composer';
-import {
-  shareLook,
-  persistLook,
-  type ShareResult,
-} from '@/composer/share';
-import { noticeForShare, EXPORT_ERROR_NOTICE } from '@/composer/notice';
-import { useI18n } from '@/i18n/useI18n';
-import type { Keypoint, Transform } from '@/pose';
-import sampleBody from '../../assets/sample/body.png';
-import sampleGarment from '../../assets/sample/garment.png';
-import { PERSON_PHOTO_KEY } from '@/store/onboarding';
-import { resolveBodySource } from '@/studio/bodySource';
-import { parseItemId } from '@/navigation/routes';
-
-// A garment to overlay: either a wardrobe Item or a catalog StoreItem, normalized
-// to a common shape the studio only ever talks to.
-interface Garment {
-  id: number;
-  type: Item['type'];
-  name: string;
-  imagePath: string;
-  inWardrobe: boolean;
-}
-
-const CATALOG_PLACEHOLDER = 'catalog://placeholder';
-
-// Skeleton segments to render so the user sees *where* the auto-box came from.
-// Indexed into the fixed 17-keypoint ORDER that `SAMPLE_KEYPPOINTS` produces
-// (nose 0 → right_ankle 16 — the COCO ordering the web provider matches).
-const KEYS = [
-  [5, 11],
-  [11, 12],
-  [12, 23],
-  [12, 14],
-  [14, 16],
-  [23, 25],
-  [25, 27],
-  [6, 12],
-  [6, 11],
-  [5, 6],
-  [5, 7],
-  [7, 9],
-  [7, 5],
-  [6, 8],
-  [8, 10],
-  [1, 2],
-  [1, 3],
-  [2, 4],
-];
-function lineBetween(a: { x: number; y: number }, b: { x: number; y: number }) {
-  const x1 = a.x,
-    y1 = a.y,
-    x2 = b.x,
-    y2 = b.y;
-  const dx = x2 - x1,
-    dy = y2 - y1;
-  return {
-    left: Math.min(x1, x2),
-    top: Math.min(y1, y2),
-    width: Math.hypot(dx, dy),
-    angle: Math.atan2(dy, dx),
-  };
-}
-
-// The bundled placeholder stands in for any garment with no real image of its own.
-function resolveGarmentSource(item: Garment): ImageSourcePropType {
-  const real =
-    item.imagePath && !item.imagePath.startsWith(CATALOG_PLACEHOLDER);
-  return real ? { uri: item.imagePath } : sampleGarment;
-}
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-
-function toGarment(i: Item): Garment {
-  return {
-    id: i.id,
-    type: i.type,
-    name: i.name,
-    imagePath: i.imagePath,
-    inWardrobe: true,
-  };
-}
-function toGarmentStore(s: StoreItem): Garment {
-  return {
-    id: s.id,
-    type: s.category,
-    name: s.name,
-    imagePath: s.imagePaths[0] ?? CATALOG_PLACEHOLDER,
-    inWardrobe: false,
-  };
-}
+import { useStudio } from '@/studio/useStudio';
 
 export default function StudioScreen() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  const { t } = useI18n();
-  // Canonical deep-link id: a single positive integer, else null so we fall back to
-  // first-wardrobe / first-catalog instead of querying a junk id (#47 invalid-id).
-  const itemId = parseItemId(id);
-
-  const [garment, setGarment] = useState<Garment | null>(null);
-  const [bodySource, setBodySource] = useState<ImageSourcePropType>(sampleBody);
-  const [bodyPath, setBodyPath] = useState<string | null>(null);
-  const [keypoints, setKeypoints] = useState<Keypoint[]>([]);
-  const [autoPlaced, setAutoPlaced] = useState(false);
-  const [saving, setSaving] = useState(false);
-  // Skeleton-overlay visibility (M7-7): reintroduced now that placement is
-  // trustworthy, so the user can see *why* the auto-box landed where it did.
-  const [showSkeleton, setShowSkeleton] = useState(false);
-  const [dims, setDims] = useState({ w: 0, h: 0 });
-  // The manual-fallback banner (M2-4): shown when pose auto-drape is unavailable.
-  const [manualBanner, setManualBanner] = useState({
-    open: true,
-    dismissed: false,
-  });
-  // A visible error surface for a failed export/share (M2-3: never silent).
-  const [notice, setNotice] = useState<{
-    kind: 'info' | 'error';
-    text: string;
-  } | null>(null);
-
-  // Seed the try-on body from the user's saved profile photo (the Me tab persists
-  // `person_photo_uri`). Runs once on mount; a per-session "Pick photo" override or
-  // a reopened look still wins after. Falls back to the bundled sample when unset.
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        // #115: getSetting returns a Result — a failed read falls back to the
-        // bundled sample body rather than crashing the studio.
-        const res = await r.getSetting(PERSON_PHOTO_KEY);
-        const uri = res.ok ? res.value : null;
-        if (!alive) return;
-        setBodySource(resolveBodySource(uri, sampleBody));
-        setBodyPath(uri || null);
-      } catch (e) {
-        console.error('studio: person photo load', e);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  // The transform, split into one numeric shared value per field. Each field
-  // is a Reanimated `AnimatableValue` (a number), so slider/drag edits animate
-  // on the UI thread with no main-thread jank (M2-2). The five are composed in
-  // `garmentStyle` and mirrored back into a single `Transform` for the sliders,
-  // the readouts, and serialization on save — the one transform type both the
-  // auto (web) and manual (native) paths serialize (M2-4).
-  const sx = useSharedValue(IDENTITY_TRANSFORM.x);
-  const sy = useSharedValue(IDENTITY_TRANSFORM.y);
-  const ss = useSharedValue(IDENTITY_TRANSFORM.scale);
-  const srot = useSharedValue(IDENTITY_TRANSFORM.rotation);
-  const sop = useSharedValue(IDENTITY_TRANSFORM.opacity);
-  const size = useSharedValue({ w: 0, h: 0 });
-
-  // Mirror of the five fields for JS-side consumers (serialization + readouts).
-  const [mirror, setMirror] = useState<Transform>({ ...IDENTITY_TRANSFORM });
-
-  // Mirror the shared fields into a single Transform for display + save.
-  useAnimatedReaction(
-    () => ({
-      x: sx.value,
-      y: sy.value,
-      scale: ss.value,
-      rotation: srot.value,
-      opacity: sop.value,
-    }),
-    (cur) => {
-      runOnJS(setMirror)(cur);
-    },
-    [sx, sy, ss, srot, sop],
-  );
-
-  // Write a partial transform on the UI thread: read the live fields, clamp the
-  // assembled Transform (so a computed auto-box or a slider can't leave an
-  // out-of-range field), then push each field through withTiming.
-  const applyTransform = useCallback(
-    (patch: Partial<Transform>, animate = true) => {
-      const cur: Transform = {
-        x: sx.value,
-        y: sy.value,
-        scale: ss.value,
-        rotation: srot.value,
-        opacity: sop.value,
-      };
-      const next = clampTransform({ ...cur, ...patch });
-      const set = animate ? withTiming : (v: number) => v;
-      sx.value = set(next.x, { duration: 150 });
-      sy.value = set(next.y, { duration: 150 });
-      ss.value = set(next.scale, { duration: 150 });
-      srot.value = set(next.rotation, { duration: 150 });
-      sop.value = set(next.opacity, { duration: 150 });
-    },
-    [sx, sy, ss, srot, sop],
-  );
-
-  /* eslint-disable react-hooks/refs */
-  // 1. Resolve the garment: deep-linked wardrobe item, else first wardrobe item,
-  //    else first catalog entry. (Q2/Q3: always shows something.)
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        // #115: each repo read returns a Result; a failed read falls through to
-        // the next source (deep-linked item → wardrobe → catalog → none) instead
-        // of crashing the studio.
-        const chosenRes = itemId != null ? await r.getItem(itemId) : null;
-        const chosen = chosenRes && chosenRes.ok ? chosenRes.value : undefined;
-        if (chosen && alive) {
-          setGarment(toGarment(chosen));
-          return;
-        }
-        const wardrobeRes = await r.listItems();
-        const wardrobe = wardrobeRes.ok ? wardrobeRes.value : [];
-        if (wardrobe.length) {
-          if (alive) setGarment(toGarment(wardrobe[0]));
-          return;
-        }
-        const catalogRes = await r.listStoreItems();
-        const catalog = catalogRes.ok ? catalogRes.value : [];
-        if (catalog.length && alive) setGarment(toGarmentStore(catalog[0]));
-      } catch (e) {
-        console.error('studio: garment resolve failed', e);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [itemId]);
-
-  // 2. Pose → auto box → animated start. Web auto-places via MoveNet; native
-  //    ManualPoseProvider returns [] → identity + the "adjusting manually" banner
-  //    (M2-4). Same code path, only the provider selection differs.
-  useEffect(() => {
-    if (!garment) return;
-    let alive = true;
-    (async () => {
-      const provider = createPoseProvider();
-      const kps = await safeEstimate(provider, bodyPath ?? '');
-      if (!alive) return;
-      setKeypoints(kps);
-      const auto = autoTransformFor(kps, garment.type);
-      const placed = kps.length > 0;
-      setAutoPlaced(placed);
-      applyTransform(auto, true);
-      setManualBanner((b) =>
-        b.dismissed ? b : { open: !placed, dismissed: b.dismissed },
-      );
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [garment, bodyPath, applyTransform]);
-
-  // 3. Drag the overlay to reposition. PanResponder deltas map to normalized
-  //    0..1 stage space and write the x/y shared values for 1:1 tracking. Reads
-  //    `.value` off the shared refs at event time (not render), so the
-  //    react-hooks/refs flag on this memo is a conservative false positive.
-  const startRef = useRef({ x: 0.5, y: 0.5 });
-  const panResponder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => true,
-        onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => {
-          startRef.current = { x: sx.value, y: sy.value };
-        },
-        onPanResponderMove: (_e, g) => {
-          const w = size.value.w || 1;
-          const h = size.value.h || 1;
-          sx.value = clamp01(startRef.current.x + g.dx / w);
-          sy.value = clamp01(startRef.current.y + g.dy / h);
-        },
-      }),
-    [sx, sy, size],
-  );
-  /* eslint-enable react-hooks/refs */
-
-  // Reanimated UI-thread style for the garment overlay: translate (normalized→px),
-  // scale, rotate, opacity — all from the single shared transform. The layer is
-  // sized to the full stage (its center already sits at the stage center), so a
-  // normalized position of 0.5 must map to a zero translate: offset by (x-0.5)*w
-  // and (y-0.5)*h so x=y=0.5 is truly centered. This matches the export pipeline
-  // (compose.ts / export.ts draw the garment centered at x*w, y*h).
-  const garmentStyle = useAnimatedStyle(() => ({
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: size.value.w,
-    height: size.value.h,
-    opacity: sop.value,
-    transform: [
-      { translateX: (sx.value - 0.5) * size.value.w },
-      { translateY: (sy.value - 0.5) * size.value.h },
-      { scale: ss.value },
-      { rotate: `${srot.value}deg` },
-    ],
-  }));
-
-  // Persist the current composite: export + write the TryOn row via the
-  // M2-3 composer pipeline (web composite / native garment degrade, D21.3).
-  // Stateful wrapper that keeps the error surface fresh.
-  const persist = useCallback(async (): Promise<TryOn | null> => {
-    if (!garment) return null;
-    setSaving(true);
-    try {
-      const row = await persistLook({
-        garment,
-        bodyPath: bodyPath ?? 'sample://body',
-        transform: mirror,
-        dims: { w: Math.max(dims.w, 720), h: Math.max(dims.h, 960) },
-      });
-      return row;
-    } catch (e) {
-      // M2-3: a failed export surfaces visibly, never silent.
-      console.error('studio: export/save failed', e);
-      setNotice(EXPORT_ERROR_NOTICE);
-      return null;
-    } finally {
-      setSaving(false);
-    }
-  }, [garment, bodyPath, mirror, dims.w, dims.h]);
-
-  // Share the just-exported look through the M3-2 unified share sheet (the
-  // same function the Looks gallery calls — no duplicated share code).
-  const share = useCallback(async () => {
-    const row = await persist();
-    if (!row) return;
-    const result: ShareResult = await shareLook(row);
-    // The notice surface is a pure mapping of the share-result kind
-    // (src/composer/notice.ts) the M4-2 flow tests exercise.
-    const notice = noticeForShare(result);
-    setNotice(notice);
-    if (notice?.kind === 'error') return;
-  }, [persist]);
-
-  // Reset the overlay back to the auto-fit start (M7-7): re-derive the per-type
-  // placement from the current pose, or the centered identity when we can't place.
-  const resetTransform = useCallback(() => {
-    const auto = garment
-      ? autoTransformFor(keypoints, garment.type)
-      : { ...IDENTITY_TRANSFORM };
-    applyTransform(auto, true);
-  }, [garment, keypoints, applyTransform]);
-
-  // Overlay layer: a faint skeleton the user can toggle so they see *why* the
-  // auto-box landed where it did (M2-1). Keypoints drive it; empty on manual.
-  const showSkeletonWithPoints =
-    showSkeleton && keypoints.length > 0 && !!garment;
-  const overlay = showSkeletonWithPoints ? (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      {KEYS.map(([a, b], i) => {
-        const pa = keypoints[a];
-        const pb = keypoints[b];
-        if (!pa || !pb) return null;
-        const { left, top, width, angle } = lineBetween(pa, pb);
-        return (
-          <View
-            key={`seg-${i}`}
-            style={{
-              position: 'absolute',
-              left,
-              top,
-              width,
-              height: 2,
-              backgroundColor: 'rgba(88,166,255,0.35)',
-              transform: [{ rotate: `${angle}rad` }],
-            }}
-          />
-        );
-      })}
-      {keypoints.map((k, i) => {
-        const dot = 6;
-        return (
-          <View
-            key={`kp-${i}`}
-            style={{
-              position: 'absolute',
-              left: k.x * dims.w - dot / 2,
-              top: k.y * dims.h - dot / 2,
-              width: dot,
-              height: dot,
-              borderRadius: dot / 2,
-              backgroundColor: 'rgba(88,166,255,0.9)',
-            }}
-          />
-        );
-      })}
-    </View>
-  ) : null;
-
-  const statusText = autoPlaced
-    ? t('studio.status.autoPlaced')
-    : t('studio.status.manual');
+  const params = useLocalSearchParams<{ id?: string; source?: string }>();
+  const studio = useStudio(params);
 
   return (
     <View style={styles.screen}>
-      <View
-        style={styles.stage}
-        onLayout={(e) => {
-          const { width, height } = e.nativeEvent.layout;
-          size.value = { w: width, h: height };
-          setDims({ w: width, h: height });
-        }}
-      >
+      <View style={styles.stage} onLayout={studio.onLayout}>
         <Image
-          source={bodySource}
+          source={studio.bodySource}
           style={StyleSheet.absoluteFill}
           resizeMode="contain"
         />
-        <Animated.View {...panResponder.panHandlers} style={garmentStyle}>
+        <Animated.View
+          {...studio.overlay.panHandlers}
+          style={studio.overlay.garmentStyle}
+        >
           <Image
-            source={resolveGarmentSource(garment ?? placeholderGarment())}
+            source={studio.garmentSource}
             style={styles.garmentImg}
             resizeMode="contain"
           />
         </Animated.View>
-        {overlay}
+        {studio.overlay.skeletonVisible && (
+          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+            {studio.overlay.skeletonSegments.map((segment) => (
+              <View
+                key={segment.key}
+                style={{
+                  position: 'absolute',
+                  left: segment.left,
+                  top: segment.top,
+                  width: segment.width,
+                  height: 2,
+                  backgroundColor: 'rgba(88,166,255,0.35)',
+                  transform: [{ rotate: `${segment.angle}rad` }],
+                }}
+              />
+            ))}
+            {studio.overlay.skeletonDots.map((dot) => (
+              <View
+                key={dot.key}
+                style={[
+                  styles.skeletonDot,
+                  { left: dot.left, top: dot.top },
+                ]}
+              />
+            ))}
+          </View>
+        )}
       </View>
 
-      {manualBanner.open && !manualBanner.dismissed && (
+      {studio.pose.manualBannerVisible && (
         <View style={styles.banner}>
-          <Text style={styles.bannerText}>{t('studio.banner.manual')}</Text>
-          <TouchableOpacity
-            onPress={() => setManualBanner((b) => ({ ...b, dismissed: true }))}
-          >
-            <Text style={styles.bannerDismiss}>{t('common.dismiss')}</Text>
+          <Text style={styles.bannerText}>{studio.text.manualBanner}</Text>
+          <TouchableOpacity onPress={studio.onDismissBanner}>
+            <Text style={styles.bannerDismiss}>{studio.text.dismiss}</Text>
           </TouchableOpacity>
         </View>
       )}
 
       <View style={styles.controls}>
-        <Text style={styles.status}>{statusText}</Text>
+        <Text style={styles.status}>{studio.pose.statusText}</Text>
 
-        {notice && (
+        {studio.controls.notice && (
           <View
             style={[
               styles.notice,
-              notice.kind === 'error' ? styles.noticeError : null,
+              studio.controls.notice.kind === 'error'
+                ? styles.noticeError
+                : null,
             ]}
           >
             <Text
               style={[
                 styles.noticeText,
-                notice.kind === 'error' ? styles.noticeErrorText : null,
+                studio.controls.notice.kind === 'error'
+                  ? styles.noticeErrorText
+                  : null,
               ]}
             >
-              {notice.text}
+              {studio.controls.notice.text}
             </Text>
             <TouchableOpacity
-              onPress={() => setNotice(null)}
-              style={{ marginLeft: 8 }}
+              onPress={studio.onDismissNotice}
+              style={styles.noticeDismissButton}
             >
               <Text style={styles.noticeDismiss}>×</Text>
             </TouchableOpacity>
           </View>
         )}
 
-        <Slider
-          label={t('studio.slider.scale')}
-          min={SCALE_MIN}
-          max={SCALE_MAX}
-          value={mirror.scale}
-          display={mirror.scale.toFixed(2)}
-          onChange={(v) => applyTransform({ scale: v }, true)}
-        />
-        <Slider
-          label={t('studio.slider.rotate')}
-          min={ROTATION_MIN}
-          max={ROTATION_MAX}
-          value={mirror.rotation}
-          display={`${Math.round(mirror.rotation)}°`}
-          onChange={(v) => applyTransform({ rotation: v }, true)}
-        />
-        <Slider
-          label={t('studio.slider.opacity')}
-          min={0}
-          max={1}
-          value={clamp01(mirror.opacity)}
-          display={mirror.opacity.toFixed(1)}
-          onChange={(v) => applyTransform({ opacity: v }, true)}
-        />
+        {studio.controls.sliders.map(({ key, ...slider }) => (
+          <Slider key={key} {...slider} />
+        ))}
 
         <View style={styles.buttonRow}>
           <TouchableOpacity
             style={styles.button}
             activeOpacity={0.8}
-            onPress={() => setShowSkeleton((s) => !s)}
+            onPress={studio.onToggleSkeleton}
           >
             <Text style={styles.buttonText}>
-              {showSkeleton ? t('studio.skeleton.on') : t('studio.skeleton.off')}
+              {studio.controls.showSkeleton
+                ? studio.text.skeletonOn
+                : studio.text.skeletonOff}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.button}
             activeOpacity={0.8}
-            onPress={resetTransform}
+            onPress={studio.onResetTransform}
           >
-            <Text style={styles.buttonText}>{t('studio.reset')}</Text>
+            <Text style={styles.buttonText}>{studio.text.reset}</Text>
           </TouchableOpacity>
         </View>
 
         <FilePickerButton
           style={styles.button}
           labelStyle={styles.buttonText}
-          onPick={(uri) => {
-            setBodySource(resolveBodySource(uri, sampleBody));
-            setBodyPath(uri);
-          }}
+          onPick={studio.onPickBody}
         >
-          {t('studio.pickPhoto')}
+          {studio.text.pickPhoto}
         </FilePickerButton>
         <TouchableOpacity
-          style={[styles.button, styles.primary, saving ? styles.busy : null]}
-          disabled={saving}
+          style={[
+            styles.button,
+            styles.primary,
+            studio.controls.saving ? styles.busy : null,
+          ]}
+          disabled={studio.controls.saving}
           activeOpacity={0.8}
-          onPress={share}
+          onPress={studio.onShare}
         >
           <Text style={styles.primaryText}>
-            {saving ? t('common.saving') : t('studio.saveShare')}
+            {studio.controls.saving
+              ? studio.text.saving
+              : studio.text.saveShare}
           </Text>
         </TouchableOpacity>
       </View>
     </View>
   );
-}
-
-function placeholderGarment(): Garment {
-  return {
-    id: 0,
-    type: 'top',
-    name: 'Sample garment',
-    imagePath: CATALOG_PLACEHOLDER,
-    inWardrobe: false,
-  };
 }
 
 const styles = StyleSheet.create({
@@ -582,6 +166,13 @@ const styles = StyleSheet.create({
   garmentImg: {
     width: '100%',
     height: '100%',
+  },
+  skeletonDot: {
+    position: 'absolute',
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: 'rgba(88,166,255,0.9)',
   },
   banner: {
     flexDirection: 'row',
@@ -639,7 +230,6 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontWeight: '700',
   },
-  // Visible error/info surface for export/share (M2-3: a failure never silent).
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -657,6 +247,9 @@ const styles = StyleSheet.create({
   },
   noticeErrorText: {
     color: '#f85149',
+  },
+  noticeDismissButton: {
+    marginLeft: 8,
   },
   noticeDismiss: {
     color: '#c9d1d9',
