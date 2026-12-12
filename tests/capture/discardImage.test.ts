@@ -46,7 +46,7 @@ describe('discardImage', () => {
     
     const mockDelete = jest.fn();
     
-    (File as any).mockImplementationOnce((uri) => ({
+    (File as any).mockImplementationOnce((_: string) => ({
       exists: true,
       delete: mockDelete,
     }));
@@ -64,7 +64,7 @@ describe('discardImage', () => {
       throw new Error('Delete failed');
     });
     
-    (File as any).mockImplementationOnce((uri) => ({
+    (File as any).mockImplementationOnce((_: string) => ({
       exists: true,
       delete: mockDelete,
     }));
