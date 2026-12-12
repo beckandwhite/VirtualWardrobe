@@ -40,7 +40,8 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
                 const bw = img.width * scale;
                 const bh = img.height * scale;
                 ctx.drawImage(img, (w - bw) / 2, (h - bh) / 2, bw, bh);
-            } catch {
+            } catch (e) {
+                console.warn('export: body image failed to load, compositing on grey:', e);
                 ctx.fillStyle = '#f0f0f0';
                 ctx.fillRect(0, 0, w, h);
             }
@@ -63,7 +64,8 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
                 ctx.rotate((rotation * Math.PI) / 180);
                 ctx.drawImage(img, -side / 2, -side / 2, side, side);
                 ctx.restore();
-            } catch {
+            } catch (e) {
+                console.warn('export: garment image failed to load, exporting body-only:', e);
                 // Garment URI unreachable — export body-only rather than failing.
             }
         }
