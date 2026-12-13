@@ -57,7 +57,7 @@ Available controls include:
 
 When a pose model is available, the app can estimate keypoints and auto-place the garment based on the detected body pose.
 
-When the model is not available, the app falls back to the manual controls with a banner explaining that auto-drape is unavailable.
+The banner means automatic placement did not succeed; drag, scale and rotate the garment manually. On iOS and Android this is currently expected, because pose detection is web-only. On web, try a clear, well-lit body photo with the relevant body parts visible. If it persists, the model may not have loaded: developers should ensure the bundled model is staged as described in [dev-setup.md](dev-setup.md). Automatic placement can still be unavailable if the browser cannot run the model or no usable pose is detected.
 
 ## Catalog and looks
 
