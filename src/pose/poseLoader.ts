@@ -7,8 +7,8 @@
 // manual, no crash).
 //
 // ADR-004 ("fully local"): the model must be a *bundled* asset, not fetched at
-// runtime. `MOVENET_MODEL_URL` (from `./modelUrl`, overwritten by
-// `npm run fetch:pose`) points pose-detection's `modelUrl` at the copy in
+// runtime. `MOVENET_MODEL_URL` (from `./modelUrl`) points pose-detection's
+// `modelUrl` at the copy in
 // `public/` so no bytes are fetched at runtime.
 
 import { MOVENET_MODEL_URL } from './modelUrl';
@@ -62,12 +62,13 @@ async function initDetector(): Promise<PoseDetectorLike> {
           console.warn('poseLoader: webgl backend unavailable, using CPU', e);
            }
 
-      const pd = await import('@tensorflow-models/pose-detection');
+      // The package entry also imports unrelated MediaPipe and WebGPU models.
+      const { load } = await import('@tensorflow-models/pose-detection/dist/movenet/detector');
         // `PoseDetector.estimatePoses` takes a narrower input type than our loose
         // `PoseDetectorLike`; the bridge cast is safe because we only ever pass a
         // decodable image/string.
-       return (await pd.createDetector(pd.SupportedModels.MoveNet, {
-         modelType: pd.movenet.modelType.SINGLEPOSE_LIGHTNING,
+       return (await load({
+         modelType: 'SinglePose.Lightning',
           modelUrl: MOVENET_MODEL_URL,
            })) as unknown as PoseDetectorLike;
           } catch(e) {
