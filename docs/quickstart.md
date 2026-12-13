@@ -33,13 +33,16 @@ npm install
 
 The web studio can use MoveNet SinglePose Lite for automatic garment placement. The model is intentionally kept local and is not downloaded at runtime.
 
-Run:
+`npm start` and `npm run web` automatically copy the bundled model into the
+web server's public directory. To stage it manually (for example before
+running Expo directly), run:
 
 ```bash
 npm run fetch:pose
 ```
 
-If that command fails because the upstream model URL has moved, see [docs/dev-setup.md](docs/dev-setup.md) for the fallback steps.
+The copy is local and does not download the model. See [dev-setup.md](dev-setup.md)
+for details.
 
 ## 3. Start the app
 
