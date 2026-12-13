@@ -16,10 +16,8 @@ jest.mock('@tensorflow/tfjs-backend-webgl', () => ({}) as never);
 jest.mock('@tensorflow/tfjs-core', () => ({
     setBackend: jest.fn(async () => undefined),
  }) as never);
-jest.mock('@tensorflow-models/pose-detection', () => ({
-    createDetector,
-    SupportedModels: { MoveNet: 'movenet' },
-    movenet: { modelType: { SINGLEPOSE_LIGHTNING: 'lite' } },
+jest.mock('@tensorflow-models/pose-detection/dist/movenet/detector', () => ({
+    load: createDetector,
  }) as never);
 
 // The mocks must be declared before the import (jest hoists `jest.mock` above the
@@ -83,9 +81,9 @@ describe('M4-3 · pose-loader single-flight + failed-load', () => {
     it('threads the bundled MOVENET_MODEL_URL into createDetector (no runtime fetch)', async () => {
         createDetector.mockResolvedValue({ estimatePoses: async () => [] });
         await loadPoseDetector();
-        const [, opts] = createDetector.mock.calls[0];
+        const [opts] = createDetector.mock.calls[0];
         expect(opts).toMatchObject({
-            modelType: 'lite',
+            modelType: 'SinglePose.Lightning',
             modelUrl: MOVENET_MODEL_URL,
         });
      });

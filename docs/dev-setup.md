@@ -22,8 +22,9 @@ static constant pointing the loader at `/pose/movenet-singlepose-lite/model.json
 ### Stage the model for the web dev server
 
 Expo's web dev server serves `public/`, which is gitignored for the model bytes.
-`npm run fetch:pose` is a **local copy step** (not a download): it copies the
-committed bytes from `assets/pose/` into `public/pose/`.
+`npm start`, `npm run web`, and `npm run build:web` automatically copy the
+committed bytes from `assets/pose/` into `public/pose/`. When invoking Expo
+directly, stage the model first with this **local copy step** (not a download):
 
 ```bash
 npm run fetch:pose     # copies assets/pose/ -> public/pose/ (idempotent, no network)
@@ -54,8 +55,8 @@ npm run web     # Expo dev server. Load /studio, pick a body photo.
 ```
 Expected: the studio loads on web, MoveNet auto-places a garment if the model
 is present, the skeleton overlay shows, and you can drag/scale/rotate/opacity +
-Save. If MoveNet wasn't fetched (option 3), the status text reads "adjusting
-manually" and the controls behave identically.
+Save. If the model cannot load or a usable pose is not detected, the status
+reads "adjusting manually" and the controls remain available.
 
 ## 5. Tests
 
