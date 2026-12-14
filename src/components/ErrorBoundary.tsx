@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
+import { log } from '@/log';
 
 // #117 — app-wide render-error boundary.
 //
@@ -42,7 +43,9 @@ export default class ErrorBoundary extends React.Component<Props, State> {
   // AC3: log the error and the component stack. This is the integration point
   // for the future structured logger (#98).
   componentDidCatch(error: unknown, info: React.ErrorInfo): void {
-    console.error('ErrorBoundary caught a render error', error, info.componentStack);
+    log.error('ErrorBoundary', 'caught a render error', error, {
+      componentStack: info.componentStack,
+    });
   }
 
   // AC1: "Retry" clears the error state so React re-renders the children.

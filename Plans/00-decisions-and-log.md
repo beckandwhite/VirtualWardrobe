@@ -1241,3 +1241,21 @@ and the skippable `e2e:web` all green.
   GitHub sign-in requirement, and redacted-photo guidance; the stale "nonexistent template" section is
   removed. No web-hosted service, telemetry, or route was added.
 
+
+### Structured logging (#98)
+
+- **Decision (owner, 2026-12-14):** log destination is console echo **plus** an on-device JSON-lines
+  file (expo-file-system); no Sentry/remote service. Scope is every previously swallowed
+  `console.warn`/`console.error` (catch sites, `Result` failures, ErrorBoundary, boot). User-action
+  and perf events are out of scope. The log-reading feedback-loop agent is a separate issue.
+- **Shape:** `src/log` exposes `log.{debug,info,warn,error}(scope, message, error?, ctx?)`. The
+  core (`logger.ts`) is platform-free and always echoes `[scope] message` to `console`; sinks are
+  pluggable. `fileSink.ts` (native) appends entries via `LogFileStore` into
+  `<documents>/logs/app.log.jsonl`, rotating to `app.prev.log.jsonl` at 256 KiB (≈512 KiB cap);
+  `fileSink.web.ts` is a no-op (web is console-only). `initFileLogging()` runs once from
+  `app/_layout.tsx`; `readLogs()` / `clearLogs()` are the read-back API.
+- **Failure policy:** logging never throws into callers — a failing sink or disk write degrades to a
+  `console.warn`.
+- **Consequences:** no bare `console.warn/error` remains in `src/` or `app/`. Console output format
+  changed from ad-hoc strings to `[scope] message`. Logs may contain file URIs and stack traces —
+  no user photos or settings values are logged; a share-logs UI is not part of #98.

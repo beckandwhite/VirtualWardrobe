@@ -6,6 +6,7 @@ import { exportTryOn, downloadDataUri, type ExportOutput } from './export';
 import { serializeTransform } from './transform';
 import type { Transform } from '@/pose';
 import { DEFAULT_COLOR } from '@/wardrobe/palette';
+import { log } from '@/log';
 
 /**
  * M3-2 unified share sheet. Both the studio (M2-3) and the Looks gallery call
@@ -68,7 +69,7 @@ export async function shareLook(row: TryOn): Promise<ShareResult> {
             // Cancellation is not an error; the look was still persisted.
             return { kind: 'shared', look: row, output: { kind: 'garment', outputPath: row.outputPath } };
         }
-        console.error('shareLook: sharing failed', e);
+        log.error('shareLook', 'sharing failed', e);
         return {
             kind: 'error',
             look: row,

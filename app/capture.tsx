@@ -27,6 +27,7 @@ import {
   captureNextStep,
   DRAFT_HINTS,
 } from '@/capture/draft';
+import { log } from '@/log';
 
 // M1-1 capture screen: a garment-type hint chip row + Photo/Camera actions.
 // A capture produces an `Item` draft (D19.5: type 'other' + default color) that
@@ -63,7 +64,7 @@ export default function CaptureScreen() {
       // Nothing captured (cancel / denial / error): no review, no insert, no nav.
       if (result) await enterReview(result.uri, source);
     } catch (e) {
-      console.error('capture failed', e);
+      log.error('capture', 'failed', e);
     } finally {
       setBusy(false);
     }
@@ -75,7 +76,7 @@ export default function CaptureScreen() {
     try {
       await enterReview(uri, 'library');
     } catch (e) {
-      console.error('capture failed', e);
+      log.error('capture', 'failed', e);
     } finally {
       setBusy(false);
     }
@@ -96,13 +97,13 @@ export default function CaptureScreen() {
       // a failed insert is logged and the review stays for a retry.
       const res = await r.insertItem(draft);
       if (!res.ok) {
-        console.error('capture save failed', res.error);
+        log.error('capture', 'save failed', res.error);
         return;
       }
       const next = captureNextStep(draft);
       if (next.navigate) await router.replace(next.route);
     } catch (e) {
-      console.error('capture save failed', e);
+      log.error('capture', 'save failed', e);
     }
   };
 

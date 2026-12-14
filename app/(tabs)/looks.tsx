@@ -13,6 +13,7 @@ import { useI18n } from '@/i18n/useI18n';
 import { studioHref } from '@/navigation/routes';
 import { useGuardedPush } from '@/navigation/useGuardedPush';
 import sampleBody from '../../assets/sample/body.png';
+import { log } from '@/log';
 
 export default function LooksScreen() {
   const { t } = useI18n();
@@ -25,7 +26,7 @@ export default function LooksScreen() {
     // #115: listTryOns returns a Result — a failed read is logged, not thrown.
     const res = await r.listTryOns();
     if (res.ok) setLooks(res.value);
-    else console.error('looks load', res.error);
+    else log.error('looks', 'load failed', res.error);
     setLoading(false);
   }, []);
 

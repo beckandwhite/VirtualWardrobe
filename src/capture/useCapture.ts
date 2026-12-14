@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Paths, File } from 'expo-file-system';
 import { pickImageFromLibrary } from './pickImage';
+import { log } from '@/log';
 
 // M1-1: a single, platform-agnostic capture entry point. Screens never branch on
 // platform — they call `takePhoto(source)` and get back a persisted image URI.
@@ -65,7 +66,7 @@ export function useCapture(): CaptureApi {
             const uri = persist(res.assets[0].uri);
             return { uri, source };
            } catch (e) {
-            console.error('useCapture failed', e);
+            log.error('useCapture', 'failed', e);
             return null;
            }
         },

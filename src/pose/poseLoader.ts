@@ -13,6 +13,7 @@
 
 import { MOVENET_MODEL_URL } from './modelUrl';
 import type { RawKeypoint } from './keypoints';
+import { log } from '@/log';
 
 export { MOVENET_MODEL_URL };
 export { COCO_KEYPOINT_NAMES, mapKeypoints } from './keypoints';
@@ -59,7 +60,7 @@ async function initDetector(): Promise<PoseDetectorLike> {
           await setBackend('webgl');
        } catch (e) {
            // No webgl → tfjs-core will fall back to CPU automatically.
-          console.warn('poseLoader: webgl backend unavailable, using CPU', e);
+          log.warn('poseLoader', 'webgl backend unavailable, using CPU', e);
            }
 
       // The package entry also imports unrelated MediaPipe and WebGPU models.

@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import { File } from 'expo-file-system';
+import { log } from '@/log';
 
 // #64 (D57.1): destructively drop the capture the user did NOT keep in the review
 // step — the cutout replaces the original, so exactly one image survives. Web
@@ -16,6 +17,6 @@ export function discardImage(uri: string): void {
       const file = new File(uri);
       if (file.exists) file.delete();
    } catch (e) {
-      console.warn('discardImage failed (ignored):', e);
+      log.warn('discardImage', 'failed (ignored)', e);
    }
 }

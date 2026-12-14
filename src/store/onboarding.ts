@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { initStore } from './db';
 import { r } from './repo';
+import { log } from '@/log';
 
 // M8 / #115: the repo returns a `Result<T>` instead of throwing, so each read
 // branches on `.ok` — a typed `Result` failure (or a store-init crash) is logged
@@ -21,13 +22,13 @@ function useBoolSetting(key: string, onError: string): boolean | null {
         const res = await r.getSetting(key);
         if (!alive) return;
         if (!res.ok) {
-          console.error(onError, res.error);
+          log.error('onboarding', onError, res.error);
           setValue(false);
           return;
         }
         setValue(res.value === '1');
       } catch (e) {
-        console.error(onError, e);
+        log.error('onboarding', onError, e);
         if (alive) setValue(false);
       }
     })();
@@ -72,13 +73,13 @@ export function usePersonPhoto(reloadKey = 0): string | null {
         const res = await r.getSetting(PERSON_PHOTO_KEY);
         if (!alive) return;
         if (!res.ok) {
-          console.error('usePersonPhoto failed', res.error);
+          log.error('onboarding', 'usePersonPhoto failed', res.error);
           setUri(null);
           return;
         }
         setUri(res.value ?? null);
       } catch (e) {
-        console.error('usePersonPhoto failed', e);
+        log.error('onboarding', 'usePersonPhoto failed', e);
         if (alive) setUri(null);
       }
     })();
@@ -105,13 +106,13 @@ export function usePersonPhotoPresence(): boolean | null {
         const res = await r.getSetting(PERSON_PHOTO_KEY);
         if (!alive) return;
         if (!res.ok) {
-          console.error('usePersonPhotoPresence failed', res.error);
+          log.error('onboarding', 'usePersonPhotoPresence failed', res.error);
           setPresent(false);
           return;
         }
         setPresent(!!res.value);
       } catch (e) {
-        console.error('usePersonPhotoPresence failed', e);
+        log.error('onboarding', 'usePersonPhotoPresence failed', e);
         if (alive) setPresent(false);
       }
     })();
