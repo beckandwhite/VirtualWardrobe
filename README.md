@@ -36,6 +36,7 @@ Expo + TypeScript + Expo Router · Reanimated ·
 ## Documentation
 - [`docs/quickstart.md`](docs/quickstart.md) — install, start, and first-run steps.
 - [`docs/usage.md`](docs/usage.md) — how the app works and the expected user flow.
+- [`docs/logging.md`](docs/logging.md) — structured logger, on-device log file, how to read it.
 - [`docs/testing.md`](docs/testing.md) — test, lint, typecheck, and pose smoke checks.
 - [`docs/testing-summary.md`](docs/testing-summary.md) — QA summary, coverage assessment, and risk areas.
 - [`docs/qa-grooming-plan.md`](docs/qa-grooming-plan.md) — execution-ready QA plan for the next grooming cycle.
