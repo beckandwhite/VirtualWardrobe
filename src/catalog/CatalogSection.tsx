@@ -12,6 +12,7 @@ import { r, type StoreItem, type AppError } from '@/store';
 import { PLACEHOLDER_URIS } from '@/catalog/placeholders';
 import { useI18n } from '@/i18n/useI18n';
 import { WARDROBE_HREF, studioHref } from '@/navigation/routes';
+import { log } from '@/log';
 
 function resolveSource(item: StoreItem): ImageSourcePropType {
   return { uri: PLACEHOLDER_URIS[item.category] };
@@ -43,7 +44,7 @@ export default function CatalogSection() {
       setError(null);
     } else {
       setError(res.error);
-      console.error('catalog load', res.error);
+      log.error('catalog', 'load failed', res.error);
     }
     setLoading(false);
   }, []);
@@ -69,7 +70,7 @@ export default function CatalogSection() {
       // releases in the finally so the user can retry.
       if (!inserted.ok) {
         setError(inserted.error);
-        console.error('catalog add failed', inserted.error);
+        log.error('catalog', 'add failed', inserted.error);
         return;
       }
       setError(null);
@@ -95,7 +96,7 @@ export default function CatalogSection() {
       });
       if (!inserted.ok) {
         setError(inserted.error);
-        console.error('catalog try-on failed', inserted.error);
+        log.error('catalog', 'try-on failed', inserted.error);
         return;
       }
       router.push(studioHref(inserted.value.id));

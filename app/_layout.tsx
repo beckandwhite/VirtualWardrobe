@@ -4,15 +4,19 @@ import { initStore } from '@/store';
 import { runCatalogIngest } from '@/catalog';
 import { I18nProvider } from '@/i18n/useI18n';
 import ErrorBoundary from '@/components/ErrorBoundary';
+import { log } from '@/log';
+import { initFileLogging } from '@/log/fileSink';
 
 export default function RootLayout() {
   useEffect(() => {
+       // #98: persist structured logs to disk (native; no-op on web) before anything can fail.
+     initFileLogging();
        // Boot path (single ingestion point, not per-screen mount — M1-4 / D19.6):
        // bring the schema to current, then idempotently ingest the bundled catalog.
        // runCatalogIngest gates on CATALOG_VERSION, so re-launches are a no-op.
      initStore()
        .then(runCatalogIngest)
-       .catch((e) => console.error('store init / catalog ingest failed', e));
+       .catch((e) => log.error('boot', 'store init / catalog ingest failed', e));
    }, []);
 
 return (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { r, type NewItem } from './repo';
 import type { Item } from './db';
 import type { AppError } from './result';
+import { log } from '@/log';
 
 // M1-2: hooks over the M0-3 repo so UI stays stateless w.r.t. persistence — await
 // the repo, then refresh local state. The screen never touches the db layer.
@@ -23,7 +24,7 @@ export function useItems() {
          setError(null);
       } else {
          setError(res.error);
-         console.error('useItems: load failed', res.error);
+         log.error('useItems', 'load failed', res.error);
       }
       setLoading(false);
    }, []);
@@ -54,7 +55,7 @@ export function useItem(id: number | null | undefined) {
          setError(null);
          } else {
           setError(res.error);
-          console.error('useItem: load failed', res.error);
+          log.error('useItem', 'load failed', res.error);
           }
       setLoading(false);
    }, [id]);

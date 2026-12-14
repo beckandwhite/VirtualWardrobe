@@ -7,6 +7,7 @@ import {
   DEFAULT_LOCALE,
   type Locale,
 } from './strings';
+import { log } from '@/log';
 
 // M3-3 i18n React layer. Thin wrapper over the pure core (`strings.ts`) — the
 // only thing that touches the store. Language is a persisted setting, so a
@@ -54,7 +55,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         const next = resolveLocale(saved ?? systemLocalePrefix());
         if (alive) setLocal(next);
       } catch (e) {
-        console.error('useI18n load failed', e);
+        log.error('useI18n', 'load failed', e);
       }
     })();
     return () => {
@@ -76,9 +77,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         // #115: setSetting returns a Result; a failed persist is logged but the
         // in-memory switch already happened, so the UI stays consistent.
         const res = await r.setSetting('language', next);
-        if (!res.ok) console.error('useI18n persist failed', res.error);
+        if (!res.ok) log.error('useI18n', 'persist failed', res.error);
       } catch (e) {
-        console.error('useI18n persist failed', e);
+        log.error('useI18n', 'persist failed', e);
       }
     },
     [],

@@ -194,7 +194,7 @@ describe('useItems', () => {
     expect(result.current.error?.code).toBe('LIST_ITEMS');
     expect(result.current.items).toEqual([]);
     // The failure was surfaced (logged) and stored, not thrown past the render.
-    expect(errorSpy).toHaveBeenCalledWith('useItems: load failed', expect.any(AppError));
+    expect(errorSpy).toHaveBeenCalledWith('[useItems] load failed', expect.any(AppError));
   });
 
   it('re-fetches and updates the items when reload is called', async () => {

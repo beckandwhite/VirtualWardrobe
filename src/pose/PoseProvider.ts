@@ -1,4 +1,5 @@
 import type { Keypoint, KeypointName } from './types';
+import { log } from '@/log';
 
 // Platform-agnostic pose abstraction. M2-1 adds the web MoveNet implementation;
 // M3-1 (spike) adds the native MediaPipe implementation behind the same interface.
@@ -25,7 +26,7 @@ export async function safeEstimate(provider: PoseProvider, image: string): Promi
       const kps = await provider.estimate(image);
       return Array.isArray(kps) ? kps : [];
    } catch (e) {
-      console.warn(`PoseProvider "${provider.name}" failed, falling back to manual:`, e);
+      log.warn('PoseProvider', `"${provider.name}" failed, falling back to manual`, e);
       return [];
    }
 }

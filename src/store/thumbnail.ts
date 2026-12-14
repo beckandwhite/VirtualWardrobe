@@ -1,4 +1,5 @@
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
+import { log } from '@/log';
 
 // M1-2: shrink a full-resolution capture to a small thumbnail so the gallery
 // (M1-3) never has to decode megabytes on scroll. The full-res image stays in
@@ -22,7 +23,7 @@ export async function makeThumbnail(fullPath: string, size = THUMB_SIZE): Promis
       );
       return res.uri;
       } catch (e) {
-       console.warn('makeThumbnail failed, using full image:', e);
+       log.warn('makeThumbnail', 'failed, using full image', e);
        return fullPath;
        }
 }

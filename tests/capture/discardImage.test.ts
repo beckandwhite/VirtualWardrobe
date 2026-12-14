@@ -81,6 +81,6 @@ describe('discardImage', () => {
 
       expect(() => discardImage('file:///capture.jpg')).not.toThrow();
       expect(mockFile.delete).toHaveBeenCalledTimes(1);
-      expect(warn).toHaveBeenCalledWith('discardImage failed (ignored):', error);
+      expect(warn).toHaveBeenCalledWith('[discardImage] failed (ignored)', error);
    });
 });

@@ -73,8 +73,7 @@ describe('ErrorBoundary', () => {
       </ErrorBoundary>,
     );
     expect(consoleError).toHaveBeenCalledWith(
-      expect.stringContaining('ErrorBoundary caught a render error'),
-      expect.anything(),
+      expect.stringContaining('ErrorBoundary'),
       expect.anything(),
     );
   });

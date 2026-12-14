@@ -14,6 +14,7 @@ import { PERSON_PHOTO_KEY, usePersonPhoto } from '@/store/onboarding';
 import { useCapture } from '@/capture/useCapture';
 import { useI18n } from '@/i18n/useI18n';
 import LanguageSwitcher from '@/i18n/LanguageSwitcher';
+import { log } from '@/log';
 
 const REPO = 'https://github.com/beckandwhite/VirtualWardrobe';
 
@@ -60,12 +61,12 @@ export default function MeScreen() {
       // a failed persist is logged (the user can retry) rather than crashing.
       const res = await r.setSetting(PERSON_PHOTO_KEY, result.uri);
       if (!res.ok) {
-        console.error('me: set photo failed', res.error);
+        log.error('me', 'set photo failed', res.error);
         return;
       }
       setReloadKey((k) => k + 1);
      } catch (e) {
-      console.error('me: set photo failed', e);
+      log.error('me', 'set photo failed', e);
      } finally {
       setBusy(false);
      }
@@ -81,7 +82,7 @@ export default function MeScreen() {
       await Linking.openURL(href);
      } catch (e) {
       setLinkError(t('me.feedback.openFailed'));
-      console.error('me: open feedback link failed', e);
+      log.error('me', 'open feedback link failed', e);
      }
     }, [t]);
 

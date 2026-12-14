@@ -1,4 +1,5 @@
 import { removeBackgroundAsync } from '../../modules/vw-background-removal';
+import { log } from '@/log';
 
 // #64: on-device background removal. This native default delegates to the custom
 // Expo module (modules/vw-background-removal) wrapping iOS Vision (17+) and
@@ -17,7 +18,7 @@ export async function removeBackground(sourceUri: string): Promise<BackgroundRem
    try {
       return await removeBackgroundAsync(sourceUri);
    } catch (e) {
-      console.warn('removeBackground (native) failed, keeping original:', e);
+      log.warn('removeBackground', 'native failed, keeping original', e);
       return { uri: sourceUri, removed: false };
    }
 }

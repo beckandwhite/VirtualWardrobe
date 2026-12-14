@@ -35,6 +35,7 @@ import { resolveBodySource } from '@/studio/bodySource';
 import { parseItemId } from '@/navigation/routes';
 import sampleBody from '../../assets/sample/body.png';
 import sampleGarment from '../../assets/sample/garment.png';
+import { log } from '@/log';
 
 const CATALOG_PLACEHOLDER = 'catalog://placeholder';
 
@@ -177,7 +178,7 @@ export function useStudio(params: StudioRouteParams) {
         setBodySource(resolveBodySource(uri, sampleBody));
         setBodyPath(uri || null);
       } catch (error) {
-        console.error('studio: person photo load', error);
+        log.error('studio', 'person photo load failed', error);
       }
     })();
     return () => {
@@ -264,7 +265,7 @@ export function useStudio(params: StudioRouteParams) {
           setGarment(toCatalogGarment(catalog[0]));
         }
       } catch (error) {
-        console.error('studio: garment resolve failed', error);
+        log.error('studio', 'garment resolve failed', error);
       }
     })();
     return () => {
@@ -347,7 +348,7 @@ export function useStudio(params: StudioRouteParams) {
         dims: { w: Math.max(dims.w, 720), h: Math.max(dims.h, 960) },
       });
     } catch (error) {
-      console.error('studio: export/save failed', error);
+      log.error('studio', 'export/save failed', error);
       setNotice(EXPORT_ERROR_NOTICE);
       return null;
     } finally {

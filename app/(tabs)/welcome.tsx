@@ -14,6 +14,7 @@ import { useSeenWelcome, usePersonPhotoPresence } from '@/store/onboarding';
 import { continueWelcomeTransition } from '@/onboarding/welcomeGate';
 import { useI18n } from '@/i18n/useI18n';
 import LanguageSwitcher from '@/i18n/LanguageSwitcher';
+import { log } from '@/log';
 
 // M3-16 first-run orientation. A single, non-blocking screen that tells a new
 // user what the app is, the four-step workflow, and the honest manual fallback.
@@ -58,7 +59,7 @@ export default function WelcomeScreen() {
     // failed persist is logged but we still advance so the user is never stuck on
     // the welcome screen (the flag simply re-shows it next time).
     const res = await r.setSeenWelcome();
-    if (!res.ok) console.error('welcome: setSeenWelcome failed', res.error);
+    if (!res.ok) log.error('welcome', 'setSeenWelcome failed', res.error);
      // The transition's route is a string from the pure module; the typed router
      // narrows `Href`. Both destinations are registered flat screens, so this
      // cast is safe and keeps the module router-free.

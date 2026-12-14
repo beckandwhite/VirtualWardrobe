@@ -14,6 +14,7 @@ import type { ItemCategory } from '@/store';
 import { GARMENT_CATEGORIES, COLOR_SWATCHES, DEFAULT_COLOR } from '@/wardrobe/palette';
 import { useI18n } from '@/i18n/useI18n';
 import { parseItemId, exitTo } from '@/navigation/routes';
+import { log } from '@/log';
 
 // M1-2: detail/edit screen. Turns a captured draft (M1-1) into a typed item and
 // owns full CRUD. A thumbnail is generated on save so the gallery (M1-3) decodes
@@ -91,7 +92,7 @@ export default function ItemScreen() {
       });
       leave();
     } catch (e) {
-      console.error('item save failed', e);
+      log.error('item', 'save failed', e);
       setNotice(t('item.action.failed'));
       setBusy(false);
     }
@@ -103,7 +104,7 @@ export default function ItemScreen() {
       await deleteItem(item.id);
       leave();
     } catch (e) {
-      console.error('item delete failed', e);
+      log.error('item', 'delete failed', e);
       setNotice(t('item.action.failed'));
       setBusy(false);
     }

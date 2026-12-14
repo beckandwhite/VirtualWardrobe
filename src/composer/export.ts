@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { resolveGarmentUri, type ExportInput, type ExportOutput } from './compose';
+import { log } from '@/log';
 
 // Platform export. Web composites body+garment via canvas drawImage; native
 // degrades to the garment image itself (expo-image-manipulator in SDK 57 has no
@@ -41,7 +42,7 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
                 const bh = img.height * scale;
                 ctx.drawImage(img, (w - bw) / 2, (h - bh) / 2, bw, bh);
             } catch (e) {
-              console.warn('export: body image failed to load, compositing on grey:', e);
+              log.warn('export', 'body image failed to load, compositing on grey', e);
               ctx.fillStyle = '#f0f0f0';
               ctx.fillRect(0, 0, w, h);
             }
@@ -65,7 +66,7 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
                 ctx.drawImage(img, -side / 2, -side / 2, side, side);
                 ctx.restore();
             } catch (e) {
-              console.warn('export: garment image failed to load, exporting body-only:', e);
+              log.warn('export', 'garment image failed to load, exporting body-only', e);
             }
         }
 

@@ -3,6 +3,8 @@
    "compilerOptions": {
     "strict": true,
     "paths": {
+      "@/log": ["./src/log/index.ts"],
+      "@/log/*": ["./src/log/*"],
       "@/store": ["./src/store/index.ts"],
       "@/store/*": ["./src/store/*"],
       "@/pose": ["./src/pose/index.ts"],
