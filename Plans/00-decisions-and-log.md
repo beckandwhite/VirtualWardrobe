@@ -1242,7 +1242,7 @@ and the skippable `e2e:web` all green.
   removed. No web-hosted service, telemetry, or route was added.
 
 
-### Structured logging (#98)
+## 2026-12-14 — #98 structured logging
 
 - **Decision (owner, 2026-12-14):** log destination is console echo **plus** an on-device JSON-lines
   file (expo-file-system); no Sentry/remote service. Scope is every previously swallowed
