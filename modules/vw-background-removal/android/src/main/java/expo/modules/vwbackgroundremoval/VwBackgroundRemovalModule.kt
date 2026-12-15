@@ -15,7 +15,7 @@ import java.util.UUID
 
 /**
  * On-device background removal using ML Kit Subject Segmentation
- * (`com.google.mlkit:segmentation-subject`).
+ * (`com.google.android.gms:play-services-mlkit-subject-segmentation`).
  *
  * On success it composites the detected foreground subject(s) into a transparent
  * PNG written to the app cache dir and returns `{ uri, removed: true }`. When no

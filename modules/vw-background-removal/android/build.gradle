@@ -17,5 +17,5 @@ android {
 
 dependencies {
   // ML Kit Subject Segmentation (on-device foreground/subject cut-out).
-  implementation "com.google.mlkit:segmentation-subject:16.0.0-beta1"
+  implementation "com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1"
 }

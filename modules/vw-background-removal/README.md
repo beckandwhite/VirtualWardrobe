@@ -10,7 +10,7 @@ transparent PNG cut-out of the foreground subject, fully offline.
 - **iOS 17+** — uses Vision `VNGenerateForegroundInstanceMaskRequest`. Older iOS
   versions degrade (no-op).
 - **Android API 24+** — uses ML Kit Subject Segmentation
-  (`com.google.mlkit:segmentation-subject`). The model downloads on first use.
+  (`com.google.android.gms:play-services-mlkit-subject-segmentation`). The model downloads on first use.
 
 ## JS API
 
@@ -50,7 +50,7 @@ no user-controlled network requests. Detail per acceptance criterion:
 - **Android:** The module ships **no `AndroidManifest.xml` fragment** (the module
   directory contains only `build.gradle` and the Kotlin source), so it declares no
   Android permissions. `build.gradle` sets `minSdkVersion 24` and pulls
-  `com.google.mlkit:segmentation-subject:16.0.0-beta1`; any `INTERNET` usage is a
+  `com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1`; any `INTERNET` usage is a
   *library-level* dependency of ML Kit (its model download, see AC3), not a
   permission the module declares.
 
