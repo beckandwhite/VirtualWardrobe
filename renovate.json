@@ -5,6 +5,15 @@
   ],
   "packageRules": [
     {
+      "description": "Look up ML Kit Subject Segmentation in Google's Maven repository",
+      "matchPackageNames": [
+        "com.google.android.gms:play-services-mlkit-subject-segmentation"
+      ],
+      "registryUrls": [
+        "https://dl.google.com/dl/android/maven2"
+      ]
+    },
+    {
       "description": "Hold TypeScript below v7 until typescript-eslint and ts-jest support TS 7",
       "matchPackageNames": [
         "typescript"
