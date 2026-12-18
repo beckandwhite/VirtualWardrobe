@@ -81,4 +81,4 @@ A good first test flow is:
 
 ## Notes for current development
 
-This is a development build, so not every polished interaction is final. Some flows are intentionally minimal and some roadmap features are still pending. The plan documents under [Plans](Plans) describe the intended milestones and implementation order.
+This is a development build, so not every polished interaction is final. Some flows are intentionally minimal and some roadmap features are still pending. The plan documents under [Plans](../Plans) describe the intended milestones and implementation order.
