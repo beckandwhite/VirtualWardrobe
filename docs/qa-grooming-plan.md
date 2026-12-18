@@ -126,7 +126,7 @@ The repo is considered sufficiently groomed for the next QA sprint when:
 
 - [docs/testing-summary.md](testing-summary.md)
 - [docs/testing.md](testing.md)
-- [Plans/issues/M4-1.md](../Plans/issues/M4-1.md)
-- [Plans/issues/M4-2.md](../Plans/issues/M4-2.md)
-- [Plans/issues/M4-3.md](../Plans/issues/M4-3.md)
-- [Plans/issues/M4-4.md](../Plans/issues/M4-4.md)
+- [M4-1 · Repository / SQLite regression tests (#28)](https://github.com/beckandwhite/VirtualWardrobe/issues/28)
+- [M4-2 · Screen-level flow tests (onboarding, capture, studio) (#29)](https://github.com/beckandwhite/VirtualWardrobe/issues/29)
+- [M4-3 · Pose-provider failure & fallback regression tests (#30)](https://github.com/beckandwhite/VirtualWardrobe/issues/30)
+- [M4-4 · Browser-level smoke tests for the Expo web app (#31)](https://github.com/beckandwhite/VirtualWardrobe/issues/31)
