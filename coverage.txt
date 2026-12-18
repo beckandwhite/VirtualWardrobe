@@ -1,0 +1,107 @@
+-------------------------------|---------|----------|---------|---------|-------------------
+File                           | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------------------|---------|----------|---------|---------|-------------------
+All files                      |    1.51 |        1 |    1.94 |    1.57 |                   
+ app                           |       0 |        0 |       0 |       0 |                   
+  _layout.tsx                  |       0 |      100 |       0 |       0 | 1-22              
+  capture.tsx                  |       0 |        0 |       0 |       0 | 1-245             
+  index.tsx                    |       0 |        0 |       0 |       0 | 1-27              
+  item.tsx                     |       0 |        0 |       0 |       0 | 1-225             
+ app/(tabs)                    |       0 |        0 |       0 |       0 |                   
+  _layout.tsx                  |       0 |        0 |       0 |       0 | 1-30              
+  looks.tsx                    |       0 |        0 |       0 |       0 | 1-132             
+  me.tsx                       |       0 |        0 |       0 |       0 | 1-167             
+  studio.tsx                   |       0 |        0 |       0 |       0 | 1-158             
+  wardrobe.tsx                 |       0 |        0 |       0 |       0 | 1-217             
+  welcome.tsx                  |       0 |        0 |       0 |       0 | 1-123             
+ modules/vw-background-removal |       0 |        0 |       0 |       0 |                   
+  index.ts                     |       0 |        0 |       0 |       0 | 1-55              
+ src/capture                   |       0 |        0 |       0 |       0 |                   
+  FilePickerButton.tsx         |       0 |        0 |       0 |       0 | 1-30              
+  FilePickerButton.web.tsx     |       0 |        0 |       0 |       0 | 1-46              
+  discardImage.ts              |       0 |        0 |       0 |       0 | 1-20              
+  draft.ts                     |       0 |        0 |       0 |       0 | 3-60              
+  imglyAssets.ts               |       0 |        0 |       0 |       0 | 51-242            
+  index.ts                     |       0 |      100 |       0 |       0 | 1-9               
+  pickImage.ts                 |       0 |        0 |       0 |       0 | 1-20              
+  pickImage.web.ts             |       0 |        0 |       0 |       0 | 15-45             
+  processCapture.ts            |       0 |        0 |       0 |       0 | 1-37              
+  removeBackground.ts          |       0 |      100 |       0 |       0 | 1-22              
+  removeBackground.web.ts      |       0 |      100 |       0 |       0 | 2-28              
+  useCapture.ts                |       0 |        0 |       0 |       0 | 1-76              
+ src/catalog                   |       0 |        0 |       0 |       0 |                   
+  CatalogSection.tsx           |       0 |        0 |       0 |       0 | 1-176             
+  index.ts                     |       0 |      100 |       0 |       0 | 1-10              
+  ingest.ts                    |       0 |        0 |       0 |       0 | 10-71             
+  placeholders.ts              |       0 |      100 |       0 |       0 | 4-65              
+  runIngest.ts                 |       0 |        0 |       0 |       0 | 1-43              
+ src/components                |       0 |        0 |       0 |       0 |                   
+  ErrorBoundary.tsx            |       0 |        0 |       0 |       0 | 1-97              
+ src/composer                  |       0 |        0 |       0 |       0 |                   
+  autoBox.ts                   |       0 |        0 |       0 |       0 | 2-145             
+  compose.ts                   |       0 |        0 |       0 |       0 | 39-91             
+  export.ts                    |       0 |        0 |       0 |       0 | 1-115             
+  index.ts                     |       0 |      100 |     100 |       0 | 1-3               
+  notice.ts                    |       0 |        0 |       0 |       0 | 14-38             
+  share.ts                     |       0 |        0 |       0 |       0 | 1-144             
+  transform.ts                 |       0 |        0 |       0 |       0 | 2-39              
+ src/i18n                      |       0 |        0 |       0 |       0 |                   
+  LanguageSwitcher.tsx         |       0 |      100 |       0 |       0 | 1-41              
+  index.ts                     |       0 |      100 |       0 |       0 | 3-13              
+  strings.ts                   |       0 |        0 |       0 |       0 | 9-135             
+  useI18n.tsx                  |       0 |        0 |       0 |       0 | 1-108             
+ src/i18n/locales              |       0 |      100 |     100 |       0 |                   
+  de.ts                        |       0 |      100 |     100 |       0 | 4                 
+  en.ts                        |       0 |      100 |     100 |       0 | 11                
+  es.ts                        |       0 |      100 |     100 |       0 | 4                 
+  fr.ts                        |       0 |      100 |     100 |       0 | 4                 
+  hu.ts                        |       0 |      100 |     100 |       0 | 4                 
+  it.ts                        |       0 |      100 |     100 |       0 | 4                 
+  vi.ts                        |       0 |      100 |     100 |       0 | 4                 
+  zh-CN.ts                     |       0 |      100 |     100 |       0 | 4                 
+  zh-TW.ts                     |       0 |      100 |     100 |       0 | 4                 
+ src/log                       |       0 |        0 |       0 |       0 |                   
+  fileSink.ts                  |       0 |        0 |       0 |       0 | 3-73              
+  fileSink.web.ts              |       0 |      100 |       0 |       0 | 5-11              
+  fileStore.ts                 |       0 |        0 |       0 |       0 | 8-107             
+  index.ts                     |       0 |      100 |       0 |       0 | 1                 
+  logger.ts                    |       0 |        0 |       0 |       0 | 32-121            
+ src/navigation                |       0 |        0 |       0 |       0 |                   
+  index.ts                     |       0 |      100 |     100 |       0 | 4-6               
+  pushGuard.ts                 |       0 |        0 |       0 |       0 | 11-56             
+  routes.ts                    |       0 |        0 |       0 |       0 | 15-59             
+  tabs.ts                      |       0 |      100 |       0 |       0 | 27-35             
+  useGuardedPush.ts            |       0 |        0 |       0 |       0 | 1-34              
+ src/onboarding                |       0 |        0 |       0 |       0 |                   
+  welcomeGate.ts               |       0 |        0 |       0 |       0 | 28-56             
+ src/pose                      |       0 |        0 |       0 |       0 |                   
+  MoveNetPoseProvider.ts       |       0 |        0 |       0 |       0 | 3-57              
+  PoseProvider.ts              |       0 |        0 |       0 |       0 | 2-36              
+  index.ts                     |       0 |      100 |     100 |       0 | 1-4               
+  keypoints.ts                 |       0 |        0 |       0 |       0 | 8-46              
+  modelUrl.ts                  |       0 |      100 |     100 |       0 | 3                 
+  poseLoader.ts                |       0 |        0 |       0 |       0 | 14-77             
+  providers.ts                 |       0 |        0 |       0 |       0 | 1-15              
+  providers.web.ts             |       0 |        0 |       0 |       0 | 7-28              
+  samplePose.ts                |       0 |      100 |       0 |       0 | 7-34              
+  types.ts                     |       0 |        0 |       0 |       0 | 49-72             
+ src/store                     |    8.92 |     7.57 |    8.57 |    9.58 |                   
+  db.ts                        |       0 |        0 |       0 |       0 | 1-167             
+  index.ts                     |       0 |      100 |       0 |       0 | 1-28              
+  onboarding.ts                |       0 |        0 |       0 |       0 | 1-124             
+  repo.ts                      |       0 |        0 |       0 |       0 | 7-290             
+  result.ts                    |       0 |        0 |       0 |       0 | 21-67             
+  thumbnail.ts                 |       0 |        0 |       0 |       0 | 1-27              
+  useItem.ts                   |       0 |        0 |       0 |       0 | 1-83              
+  validate.ts                  |     100 |      100 |     100 |     100 |                   
+ src/studio                    |       0 |        0 |       0 |       0 |                   
+  Slider.tsx                   |       0 |        0 |       0 |       0 | 1-84              
+  Slider.web.tsx               |       0 |      100 |       0 |       0 | 1-38              
+  bodySource.ts                |       0 |        0 |       0 |       0 | 9-13              
+  useStudio.ts                 |       0 |        0 |       0 |       0 | 2-442             
+ src/wardrobe                  |       0 |        0 |       0 |       0 |                   
+  emptyState.ts                |       0 |        0 |       0 |       0 | 14-30             
+  filter.ts                    |       0 |        0 |       0 |       0 | 21-49             
+  index.ts                     |       0 |      100 |       0 |       0 | 1-4               
+  palette.ts                   |       0 |      100 |     100 |       0 | 26-58             
+-------------------------------|---------|----------|---------|---------|-------------------
