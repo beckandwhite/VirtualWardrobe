@@ -8,8 +8,11 @@ description: "Local-first virtual wardrobe + pose-aware try-on web/app (Expo)."
 Local-first virtual wardrobe + **pose-aware try-on**. One Expo codebase, shipped to
 **web + iOS + Android**. MVP plan lives in [`Plans/`](Plans/).
 
-> Status: **planning phase.** The GitHub project and issue backlog are live; see
-> [`Plans/04-gh-setup.md`](Plans/04-gh-setup.md) and [`AGENTS.md`](AGENTS.md) for the sync workflow.
+> Status: **active development.** M0 Foundations, M1 Wardrobe, M2 Try-On, M6 Language & i18n,
+> and M7 UX Refinement are shipped; M3–M5 are partially complete. The GitHub project and issue
+> backlog are live — [`Plans/02-product-backlog.md`](Plans/02-product-backlog.md) carries the
+> authoritative milestone status; see [`Plans/04-gh-setup.md`](Plans/04-gh-setup.md) and
+> [`AGENTS.md`](AGENTS.md) for the sync workflow.
 
 ## Why it exists
 Try on clothes from your own photos + a bundled catalog, with believable
@@ -51,9 +54,11 @@ Expo + TypeScript + Expo Router · Reanimated ·
 - [`infra/runner/README.md`](infra/runner/README.md) — pointer to the optional private runner setup maintained in [homelab](https://github.com/beckandwhite/homelab/tree/main/github-actions/runners/virtualwardrobe).
 
 ## Roadmap (MVP)
-- **M0 Foundations** — scaffold, abstractions, local storage, onboarding.
-- **M1 Wardrobe** — capture, CRUD, gallery/filter, bundled catalog.
-- **M2 Try-On** — web pose + auto-box + manual fine-tune + save/share + manual fallback.
+- **M0 Foundations** — ✅ scaffold, abstractions, local storage, onboarding.
+- **M1 Wardrobe** — ✅ capture, CRUD, gallery/filter, bundled catalog.
+- **M2 Try-On** — ✅ web pose + auto-box + manual fine-tune + save/share + manual fallback.
 - **M3 Native + Polish** — on-device pose spike, looks gallery, icons/i18n, optional sync.
+- **M4 QA** — regression & coverage: repository, screen-flow, pose-fallback, and browser smoke tests.
 - **M5 Devops** — CI/security workflow and CI/CD test execution/reporting.
-- **M6 Devops** - Support multiple languages
+- **M6 Language & i18n** — ✅ nine-locale catalog, typed translation workflow, and full translations.
+- **M7 UX Refinement** — ✅ first-run routing, wardrobe/catalog consolidation, studio UX + auto-fit pass.
