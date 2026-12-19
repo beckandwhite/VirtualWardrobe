@@ -112,6 +112,7 @@ If an acceptance criterion or step is materially ambiguous, stop: move the card 
   ```bash
   gh pr create --repo beckandwhite/VirtualWardrobe --base main --head work/$ISSUE-<slug> \
     --title "<type>(<scope>): <summary> (#$ISSUE)" \
+    --label autonomous-pr \
     --body "Closes #$ISSUE"$'\n\n'"<what changed + how it was verified>"
   ```
 
@@ -124,13 +125,12 @@ PR=<pr-number>
 gh pr checks $PR --repo beckandwhite/VirtualWardrobe --watch
 ```
 
-- **All checks green → the work is ready: merge and close it.** Squash-merge, delete the branch,
-  confirm the item closed (close it explicitly if `Closes #` did not), move the card to **Done**,
-:
+- **All checks green → GitHub native auto-merge takes over.** Confirm the auto-merge workflow
+  enabled squash auto-merge, wait for the PR to merge, confirm the item closed, and move the card
+  to **Done**. Do not merge the PR manually:
   ```bash
-  gh pr merge $PR --repo beckandwhite/VirtualWardrobe --squash --delete-branch
+  gh pr view $PR --repo beckandwhite/VirtualWardrobe --json autoMergeRequest,state,mergedAt
   gh issue view $ISSUE --repo beckandwhite/VirtualWardrobe --json state   # expect CLOSED
-  gh issue close $ISSUE --repo beckandwhite/VirtualWardrobe 2>/dev/null || true
   gh project item-edit --id "$(item_id $ISSUE)" --project-id PVT_kwHOA6-ZGM4BkOSP \
     --field-id PVTSSF_lAHOA6-ZGM4BkOSPzhi_onA --single-select-option-id 98236657
   ```

@@ -1,0 +1,70 @@
+name: Auto-merge eligible PRs
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+  pull_request_target:
+    types: [labeled, ready_for_review, reopened, synchronize]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable-auto-merge:
+    name: Enable native auto-merge
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enable auto-merge after CI passes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_run" ]]; then
+            head_sha="$(jq -r '.workflow_run.head_sha' "$GITHUB_EVENT_PATH")"
+            pr_numbers="$(gh api "repos/${GH_REPO}/pulls?state=open&per_page=100" \
+              --jq ".[] | select(.head.sha == \"$head_sha\") | .number")"
+          else
+            pr_numbers="$(jq -r '.pull_request.number' "$GITHUB_EVENT_PATH")"
+          fi
+
+          while IFS= read -r pr_number; do
+            [[ -n "$pr_number" ]] || continue
+
+            pr_json="$(gh api "repos/${GH_REPO}/pulls/${pr_number}")"
+            state="$(jq -r '.state' <<<"$pr_json")"
+            draft="$(jq -r '.draft' <<<"$pr_json")"
+            author="$(jq -r '.user.login' <<<"$pr_json")"
+            labels="$(jq -r '[.labels[].name]' <<<"$pr_json")"
+            eligible="false"
+
+            if jq -e 'index("autonomous-pr") != null' <<<"$labels" >/dev/null; then
+              eligible="true"
+            elif [[ "$author" == "dependabot[bot]" ]]; then
+              eligible="true"
+            elif [[ "$author" == "renovate[bot]" || "$author" == "app/renovate" ]] \
+              && jq -e 'index("automerge") != null' <<<"$labels" >/dev/null; then
+              eligible="true"
+            fi
+
+            [[ "$state" == "open" && "$draft" == "false" && "$eligible" == "true" ]] || continue
+            [[ "$(jq -r '.auto_merge == null' <<<"$pr_json")" == "true" ]] || continue
+
+            head_sha="$(jq -r '.head.sha' <<<"$pr_json")"
+            latest_ci="$(gh api "repos/${GH_REPO}/actions/workflows/ci.yml/runs?head_sha=${head_sha}&event=pull_request&per_page=20" \
+              --jq '.workflow_runs | max_by(.run_number)')"
+            [[ "$(jq -r '.status // ""' <<<"$latest_ci")" == "completed" ]] || continue
+            [[ "$(jq -r '.conclusion // ""' <<<"$latest_ci")" == "success" ]] || continue
+
+            if [[ "$(gh api "repos/${GH_REPO}" --jq .allow_auto_merge)" == "true" ]]; then
+              gh pr merge "$pr_number" --auto --squash --delete-branch
+            else
+              gh pr merge "$pr_number" --squash --delete-branch
+            fi
+          done <<<"$pr_numbers"
