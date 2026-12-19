@@ -93,3 +93,10 @@ six-tab-bar.png
 
 # Transient per-run web smoke screenshots (web-last-run.md/.json stay tracked)
 docs/screenshots/web-manual-*.png
+
+# secrets / credentials
+*.pem
+*.p12
+*.key
+secrets/
+.aws/credentials
