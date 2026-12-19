@@ -1098,13 +1098,21 @@ and the skippable `e2e:web` all green.
 
 - **D58 — Automerge favors velocity while CI gates bot merges.** Renovate is the only scheduled
    version-update bot; Dependabot has no version-update config and is retained for security alerts.
-   Renovate labels patch/minor/pin/digest updates `automerge`; Mergify squash-merges those and
+   Renovate labels patch/minor/pin/digest updates `automerge`; GitHub native auto-merge handles those and
    Dependabot security PRs only after Quality, Jest, Web smoke, CodeQL, and Dependency review pass.
    Major Renovate updates remain manual. Removed the `pull_request_target` auto-approval workflow:
    it waited on `gh pr checks --watch` from inside its own check, risking a self-deadlock, and
    approvals are unnecessary without branch protection. Repository auto-merge stays enabled; `main`
    branch protection is intentionally removed per owner request. CI still gates automatic merges,
    while explicitly requested manual merges may bypass failed checks.
+
+## 2026-12-19 — GitHub native auto-merge
+
+- **D59 — Replace Mergify with GitHub native auto-merge.** The repository's
+  `.github/workflows/automerge.yml` waits for a successful `CI` workflow run for
+  the exact PR head, then enables squash auto-merge for `autonomous-pr` PRs,
+  Dependabot PRs, and Renovate PRs labelled `automerge`. This preserves D58's
+  eligibility and check gates without a third-party merge service.
 
 - **D58 — M5-4 (#75) custom dev-build enablement: prebuild strategy + EAS + native-module wiring.**
    Completes the build-system enablement D57 split out of #64. The app previously ran only in
