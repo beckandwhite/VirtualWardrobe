@@ -58,3 +58,56 @@ Secret scanning and push protection are repository settings, not workflow YAML.
 Enable and verify them under **Settings > Code security and analysis**. The
 workflow cannot enable these settings without administrator permissions; their
 state must be checked in the GitHub repository UI.
+
+---
+
+## Local Audit Tooling (SAST & Secret Scanning)
+
+This repository uses two static analysis tools for local security auditing:
+
+1. **semgrep** – Static Application Security Testing (SAST) for JavaScript/TypeScript codebases. Runs pattern-based vulnerability detection on source files.
+2. **gitleaks** – Detects accidentally committed secrets in git history by scanning `.git` metadata.
+
+### Bootstrap Script
+
+Use the provided bootstrap script to install and verify all required audit tools:
+
+```bash
+# Verify all tools are installed (exits non-zero if any are missing)
+./scripts/bootstrap-audit-tools.sh --check
+
+# Install missing tools interactively
+./scripts/bootstrap-audit-tools.sh
+```
+
+The `--check` mode exits successfully when both `semgrep` and `gitleaks` are available; otherwise it lists which tools are missing and exits with a failure code.
+
+### Platform Support
+
+This bootstrap script targets macOS (Homebrew). For other platforms, adjust the installation commands accordingly (e.g., semgrep via pipx or npx, gitleaks via pipx).
+
+### Python Tools N/A
+
+Python-specific security tools (`bandit`, `pip-audit`, `pip-licenses`, `safety`) are **not applicable** to this TypeScript/Expo codebase and are not installed by this script. They should not be used here.
+
+### CI vs Local Auditing
+
+While CI runs CodeQL, dependency review, and `npm audit --audit-level=high`, these checks:
+- Do not scan git history for committed secrets (gitleaks gap)
+- Do not run local SAST patterns on all code (semgrep gap)
+
+For exhaustive local auditing before audits or major refactors, run:
+
+```bash
+# Scan current code + git history for potential secrets
+./scripts/bootstrap-audit-tools.sh --check && gitleaks detect --source=.
+
+# Run any custom semgrep rules or platform policies
+./scripts/bootstrap-audit-tools.sh --check && semgrep scan
+```
+
+### References
+
+- [semgrep documentation](https://semgrep.dev/)
+- [gitleaks GitHub repository](https://github.com/gitleaks/gitleaks)
+- [OWASP Secrets Management Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html)
