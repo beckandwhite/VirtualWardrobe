@@ -1,13 +1,13 @@
 import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
-import { resolveGarmentUri, type ExportInput, type ExportOutput } from './compose';
+import { placeGarment, resolveGarmentUri, type ExportInput, type ExportOutput } from './compose';
 import { log } from '@/log';
 
 // Platform export. Web composites body+garment via canvas drawImage; native
 // degrades to the garment image itself (expo-image-manipulator in SDK 57 has no
-// two-image compose action — see decision D21.3). The pure `compose` core in
-// compose.ts is used only by unit tests (it stubs fillRect so tests can verify
-// transform math without a real browser canvas).
+// two-image compose action — see decision D21.3). The garment transform math
+// (translate / rotate / centred square) is shared with the unit tests through
+// `placeGarment` in compose.ts, so renderer and tests cannot drift.
 
 // Load a DOM Image from a URI. Rejects on failure; callers degrade gracefully.
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -19,8 +19,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     });
 }
 
-// Web: a real canvas composite using drawImage so the output is a visible JPEG,
-// not a placeholder fillRect (which compose.ts draws for unit-test purposes).
+// Web: a real canvas composite using drawImage so the output is a visible JPEG.
 async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise<ExportOutput> {
     try {
         const canvas = document.createElement('canvas');
@@ -52,18 +51,19 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
         }
 
         // Garment layer: apply the normalized 0..1 Transform (translate, rotate,
-        // scale, opacity) exactly as the studio overlay does on screen.
+        // scale, opacity) exactly as the studio overlay does on screen. The
+        // translate / rotate / centred-square math comes from placeGarment
+        // (shared with the unit tests); opacity is clamped and applied here,
+        // inside its own save/restore so it cannot leak into later draws.
         const gUri = resolveGarmentUri(input.garmentSource);
         if (gUri) {
             try {
                 const img = await loadImage(gUri);
-                const { x, y, scale, rotation, opacity } = input.transform;
-                const side = Math.max(w, h) * scale;
                 ctx.save();
-                ctx.globalAlpha = Math.max(0, Math.min(1, opacity));
-                ctx.translate(x * w, y * h);
-                ctx.rotate((rotation * Math.PI) / 180);
-                ctx.drawImage(img, -side / 2, -side / 2, side, side);
+                ctx.globalAlpha = Math.max(0, Math.min(1, input.transform.opacity));
+                placeGarment(ctx, input.transform, w, h, (x, y, side) => {
+                    ctx.drawImage(img, x, y, side, side);
+                });
                 ctx.restore();
             } catch (e) {
               log.warn('export', 'garment image failed to load, exporting body-only', e);
