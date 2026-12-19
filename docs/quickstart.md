@@ -88,4 +88,4 @@ npm test
 
 ## Project status note
 
-This is an active development app with planned roadmap milestones in the [Plans](Plans) folder. Some features are fully implemented, while others are still under construction.
+This is an active development app with planned roadmap milestones in the [Plans](../Plans) folder. Some features are fully implemented, while others are still under construction.

@@ -143,7 +143,7 @@ The project currently has a solid unit-test baseline, but the highest-value gaps
 
 ## Test areas in the repo
 
-Current tests are organized under the [tests](tests) folder and cover areas such as:
+Current tests are organized under the [tests](../tests) folder and cover areas such as:
 
 - wardrobe filtering
 - catalog ingestion
@@ -151,4 +151,4 @@ Current tests are organized under the [tests](tests) folder and cover areas such
 - pose keypoint utilities
 - localization strings
 
-Additional checks and app-level verification are covered in the developer setup notes in [docs/dev-setup.md](docs/dev-setup.md).
+Additional checks and app-level verification are covered in the developer setup notes in [docs/dev-setup.md](dev-setup.md).
