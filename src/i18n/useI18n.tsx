@@ -51,9 +51,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
         // #115: getSetting now returns a Result — a failed read degrades to the
         // system-locale fallback rather than crashing the provider.
         const res = await r.getSetting('language');
-        const saved = res.ok ? res.value : undefined;
-        const next = resolveLocale(saved ?? systemLocalePrefix());
-        if (alive) setLocal(next);
+        if (!res.ok) {
+          log.error('useI18n', 'load failed', res.error);
+        } else {
+          const saved = res.value || undefined;
+          const next = resolveLocale(saved ?? systemLocalePrefix());
+          if (alive) setLocal(next);
+        }
       } catch (e) {
         log.error('useI18n', 'load failed', e);
       }
