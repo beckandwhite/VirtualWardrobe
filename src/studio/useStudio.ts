@@ -173,10 +173,14 @@ export function useStudio(params: StudioRouteParams) {
     (async () => {
       try {
         const result = await r.getSetting(PERSON_PHOTO_KEY);
-        const uri = result.ok ? result.value : null;
-        if (!alive) return;
-        setBodySource(resolveBodySource(uri, sampleBody));
-        setBodyPath(uri || null);
+        if (!result.ok) {
+          log.error('studio', 'person photo load failed', result.error);
+        } else {
+          const uri = result.value || null;
+          if (!alive) return;
+          setBodySource(resolveBodySource(uri, sampleBody));
+          setBodyPath(uri || null);
+        }
       } catch (error) {
         log.error('studio', 'person photo load failed', error);
       }
@@ -236,10 +240,14 @@ export function useStudio(params: StudioRouteParams) {
       try {
         if (source === 'catalog') {
           const catalogResult = await r.listStoreItems();
-          const catalog = catalogResult.ok ? catalogResult.value : [];
-          const selected =
-            catalog.find((candidate) => candidate.id === itemId) ?? catalog[0];
-          if (selected && alive) setGarment(toCatalogGarment(selected));
+          if (!catalogResult.ok) {
+            log.error('studio', 'catalog load failed', catalogResult.error);
+          } else {
+            const catalog = catalogResult.value || [];
+            const selected =
+              catalog.find((candidate) => candidate.id === itemId) ?? catalog[0];
+            if (selected && alive) setGarment(toCatalogGarment(selected));
+          }
           return;
         }
 
@@ -247,21 +255,27 @@ export function useStudio(params: StudioRouteParams) {
           itemId != null ? await r.getItem(itemId) : null;
         const chosen =
           chosenResult && chosenResult.ok ? chosenResult.value : undefined;
-        if (chosen && alive) {
+        if (chosenResult && !chosenResult.ok) {
+          log.error('studio', 'item resolve failed', chosenResult.error);
+        } else if (chosen && alive) {
           setGarment(toGarment(chosen));
           return;
         }
 
         const wardrobeResult = await r.listItems();
         const wardrobe = wardrobeResult.ok ? wardrobeResult.value : [];
-        if (wardrobe.length) {
+        if (!wardrobeResult.ok) {
+          log.error('studio', 'wardrobe load failed', wardrobeResult.error);
+        } else if (wardrobe.length) {
           if (alive) setGarment(toGarment(wardrobe[0]));
           return;
         }
 
         const catalogResult = await r.listStoreItems();
         const catalog = catalogResult.ok ? catalogResult.value : [];
-        if (catalog.length && alive) {
+        if (!catalogResult.ok) {
+          log.error('studio', 'catalog load failed (fallback)', catalogResult.error);
+        } else if (catalog.length && alive) {
           setGarment(toCatalogGarment(catalog[0]));
         }
       } catch (error) {
