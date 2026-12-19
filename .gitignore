@@ -36,6 +36,10 @@ android/app/build/
 .env
 .env.local
 
+# AI session transcripts (issue #231) — dev-session logs can accidentally
+# capture secrets / internal paths; never commit them to this public repo.
+session-*.md
+
 # ML model bytes — fetched with `npm run fetch:pose`, not committed (ADR-004
 # keeps the *app* local, but the ~MB weights are gitignored & regenerable).
 public/pose/**/*.json

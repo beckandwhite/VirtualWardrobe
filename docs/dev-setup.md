@@ -3,6 +3,11 @@
 Getting the app to run **offline** (ADR-004), including the web MoveNet pose
 model.
 
+> **Housekeeping:** AI development-session transcripts (`session-*.md`) must
+> **never** be committed — they are gitignored (issue #231) because session logs
+> are exactly the artifact class where secrets, env dumps, and internal paths
+> get accidentally tracked in this public repo.
+
 ## 1. Install
 
 ```bash
