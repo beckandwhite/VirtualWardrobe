@@ -1,26 +1,10 @@
 import type { Transform } from '../pose/types';
 
-// Pure canvas composition — the testable core of the export pipeline. It knows
-// nothing about expo/react-native, so the jest + M3-5 harness can run it against
-// a stubbed 2D context. The platform export.ts calls this after building a real
-// canvas on web.
-
-// A minimal 2D-canvas context. Injected into `compose` so tests can stub it.
-export interface Canvas2DContext {
-    save: () => void;
-    restore: () => void;
-    translate: (x: number, y: number) => void;
-    rotate: (r: number) => void;
-    fillRect: (x: number, y: number, w: number, h: number) => void;
-    fillStyle?: string;
-    imageSmoothingEnabled?: boolean;
-}
-export interface DrawableCanvas {
-    width: number;
-    height: number;
-    getContext: (kind: string) => Canvas2DContext | null;
-    toDataURL: () => string;
-}
+// Shared export plumbing for the composer: the export input/output types,
+// garment-URI resolution, and `placeGarment` — the single place the garment
+// transform math lives. export.ts's web renderer and the unit tests both call
+// it, so renderer and tests cannot drift. Nothing here imports expo/react-native,
+// so it stays testable without a real browser canvas.
 
 export interface ExportInput {
     bodyUri: string;
@@ -57,36 +41,34 @@ export function resolveGarmentUri(
     return raw;
 }
 
-// Pure canvas composition: paint the body (full-canvas), then the garment at the
-// transform's normalized position/scale/rotation/opacity. `makeCanvas` is
-// mandatory so the function stays pure + testable; the web caller supplies
-// `document.createElement` and a test supplies a stubbed context. Returns the
-// exported data URI ('' when no 2D context is available).
-export function compose(
-    input: ExportInput,
+// The slice of a 2D-canvas context that `placeGarment` needs. Structural, so a
+// real CanvasRenderingContext2D satisfies it without a cast — and a test can
+// stub it.
+export interface GarmentCanvasContext {
+    save: () => void;
+    restore: () => void;
+    translate: (x: number, y: number) => void;
+    rotate: (r: number) => void;
+}
+
+// Place a garment on a 2D canvas from a normalized 0..1 Transform: translate to
+// (x*w, y*h), rotate by `rotation` degrees, then paint a `side`-sized square
+// centred on the origin through `paint`. The placement is bracketed in
+// save/restore so the caller's canvas state is untouched. Both the web export
+// renderer (export.ts) and the unit tests call this — the transform math lives
+// here and nowhere else.
+export function placeGarment(
+    ctx: GarmentCanvasContext,
+    transform: Transform,
     w: number,
     h: number,
-    makeCanvas: () => DrawableCanvas,
-): string {
-    const canvas = makeCanvas();
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return '';
-
-     // Body (contain-fit into the full canvas).
-    ctx.fillRect(0, 0, w, h);
-
-     // Garment transformed into canvas space from the 0..1 normalized Transform.
-    const gUri = resolveGarmentUri(input.garmentSource);
-    if (gUri) {
-        const { x, y, scale, rotation } = input.transform;
-        ctx.save();
-        ctx.translate(x * w, y * h);
-        ctx.rotate((rotation * Math.PI) / 180);
-        const side = Math.max(w, h) * scale;
-        ctx.fillRect(-side / 2, -side / 2, side, side);
-        ctx.restore();
-     }
-    return canvas.toDataURL();
+    paint: (x: number, y: number, side: number) => void,
+): void {
+    const { x, y, scale, rotation } = transform;
+    ctx.save();
+    ctx.translate(x * w, y * h);
+    ctx.rotate((rotation * Math.PI) / 180);
+    const side = Math.max(w, h) * scale;
+    paint(-side / 2, -side / 2, side);
+    ctx.restore();
 }

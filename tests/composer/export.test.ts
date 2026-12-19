@@ -1,31 +1,20 @@
-import { compose, resolveGarmentUri, type ExportInput } from '../../src/composer/compose';
+import { placeGarment, resolveGarmentUri } from '../../src/composer/compose';
 
-// A stubbed 2D-canvas that records every fillRect so the test can assert which
-// layers the pipeline drew, and into what rects. This is the seam M3-5's e2e
-// harness uses in place of a real browser canvas.
-function makeStubCanvas() {
+// A stubbed 2D-canvas context that records every call, so the test can assert
+// the garment placement math (translate / rotate / centred square) that
+// placeGarment — shared by the web export renderer and this suite — performs.
+// This is the seam the M3-5 e2e harness uses in place of a real browser canvas.
+function makeStubContext() {
     const calls: { type: string; args: number[] }[] = [];
     const ctx = {
-       save: () => {},
-       restore: () => {},
+       save: () => calls.push({ type: 'save', args: [] }),
+       restore: () => calls.push({ type: 'restore', args: [] }),
        translate: (x: number, y: number) => calls.push({ type: 'translate', args: [x, y] }),
        rotate: (r: number) => calls.push({ type: 'rotate', args: [r] }),
-       fillRect: (x: number, y: number, w: number, h: number) =>
-          calls.push({ type: 'fillRect', args: [x, y, w, h] }),
-       fillStyle: '' as string,
-       imageSmoothingEnabled: true,
-       __calls: calls,
     };
-    const canvas = {
-       width: 0,
-       height: 0,
-       getContext: () => ctx,
-       toDataURL: () => 'data:image/png;base64,STUB',
-     };
-    return { canvas: canvas as never, ctx: ctx as never, calls };
+    return { ctx, calls };
 }
 
-const bodyUri = 'body://photo';
 const garmentUri = 'assets://shirt.png';
 const W = 720;
 const H = 960;
@@ -43,57 +32,35 @@ describe('resolveGarmentUri', () => {
     });
 });
 
-describe('compose', () => {
-    it('draws the body full-canvas then the garment at the transformed rect', () => {
-       const stub = makeStubCanvas();
-       const input: ExportInput = {
-          bodyUri,
-          garmentSource: garmentUri,
-          transform: { x: 0.5, y: 0.3, scale: 1, rotation: 0, opacity: 1 },
-        };
-       const out = compose(input, W, H, () => stub.canvas);
-       expect(out).toBe('data:image/png;base64,STUB');
-
-       // First fillRect is the body, full canvas.
-       expect(stub.calls[0]).toEqual({
-          type: 'fillRect',
-          args: [0, 0, W, H],
-       });
+describe('placeGarment', () => {
+    it('translates to the transform position and paints the centred square', () => {
+       const { ctx, calls } = makeStubContext();
+       placeGarment(ctx, { x: 0.5, y: 0.3, scale: 1, rotation: 0, opacity: 1 }, W, H,
+          (x, y, side) => calls.push({ type: 'paint', args: [x, y, side] }));
        // Garment is translated to (x*w, y*h) = (360, 288).
-       const translate = stub.calls.find((c) => c.type === 'translate');
-       expect(translate).toEqual({ type: 'translate', args: [360, 288] });
-       // Garment side = max(W,H)*scale = 960, centered rect (-480,-480,960,960).
-       const garmentRect = stub.calls
-          .filter((c) => c.type === 'fillRect')
-          .find((c) => c.args[2] === 960);
-       expect(garmentRect).toEqual({
-          type: 'fillRect',
-          args: [-480, -480, 960, 960],
+       expect(calls.find((c) => c.type === 'translate')).toEqual({
+          type: 'translate',
+          args: [360, 288],
+       });
+       // Side = max(W,H)*scale = 960, centred square at (-480,-480) with side 960.
+       expect(calls.find((c) => c.type === 'paint')).toEqual({
+          type: 'paint',
+          args: [-480, -480, 960],
        });
     });
 
-    it('skips the garment layer for a placeholder source', () => {
-       const stub = makeStubCanvas();
-       const input: ExportInput = {
-          bodyUri,
-          garmentSource: 'catalog://placeholder',
-          transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 },
-       };
-       compose(input, W, H, () => stub.canvas);
-       // Only the body fillRect, no translate/rotate for a garment.
-       expect(stub.calls.filter((c) => c.type === 'fillRect')).toHaveLength(1);
-       expect(stub.calls.find((c) => c.type === 'translate')).toBeUndefined();
+    it('brackets the placement in save/restore', () => {
+       const { ctx, calls } = makeStubContext();
+       placeGarment(ctx, { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1 }, W, H,
+          (x, y, side) => calls.push({ type: 'paint', args: [x, y, side] }));
+       expect(calls.map((c) => c.type)).toEqual(['save', 'translate', 'rotate', 'paint', 'restore']);
     });
 
     it('rotates the garment when rotation is non-zero', () => {
-       const stub = makeStubCanvas();
-       const input: ExportInput = {
-          bodyUri,
-          garmentSource: garmentUri,
-          transform: { x: 0.5, y: 0.5, scale: 1, rotation: 180, opacity: 1 },
-       };
-       compose(input, W, H, () => stub.canvas);
-       const rotate = stub.calls.find((c) => c.type === 'rotate');
+       const { ctx, calls } = makeStubContext();
+       placeGarment(ctx, { x: 0.5, y: 0.5, scale: 1, rotation: 180, opacity: 1 }, W, H,
+          (x, y, side) => calls.push({ type: 'paint', args: [x, y, side] }));
+       const rotate = calls.find((c) => c.type === 'rotate');
        expect(rotate?.args[0]).toBeCloseTo(Math.PI, 5); // 180deg → π rad
     });
 });
