@@ -25,22 +25,15 @@ const SHARING_CANCELLED = 'SHARING_CANCELLED';
 // Decide the cross-platform branch for a finished ExportOutput without touching
 // the platform itself — pure, callable from node tests. Web = download the
 // data URI; native = `expo-sharing` (iOS/Android save to the media library).
+// `os` is a string (rather than a literal union) so `Platform.OS` can be passed
+// directly; the recognised values are 'web' | 'ios' | 'android' | 'harmony'.
 export function shareKindFor(
-    os: 'web' | 'ios' | 'android' | 'harmony',
+    os: string,
     out: ExportOutput,
 ): 'download' | 'sheet' | 'error' {
     if (!out.outputPath) return 'error';
     if (os === 'web') return 'download';
     return 'sheet';
-}
-
-// Resolve an existing look's transform back to a live Transform value for re-edit.
-export function reopenTransform(raw: string): Transform {
-    try {
-        return JSON.parse(raw) as Transform;
-    } catch {
-        return { x: 0.5, y: 0.5, scale: 0.5, rotation: 0, opacity: 1 };
-    }
 }
 
 /**
@@ -57,7 +50,9 @@ export async function shareLook(row: TryOn): Promise<ShareResult> {
           error: 'no output path',
         };
     }
-    if (Platform.OS === 'web') {
+    // The platform-branch decision lives in shareKindFor — one source of truth,
+    // unit-tested without a platform mock.
+    if (shareKindFor(Platform.OS, { kind: 'garment', outputPath: row.outputPath }) === 'download') {
         downloadDataUri(row.outputPath);
         return { kind: 'downloaded', look: row, output: { kind: 'composite', outputPath: row.outputPath } };
     }

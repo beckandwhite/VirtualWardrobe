@@ -58,15 +58,12 @@ jest.mock('@/pose', () => ({
 jest.mock('@/composer/share', () => ({
   persistLook: jest.fn(),
   shareLook: jest.fn(),
-  reopenTransform: jest.fn().mockReturnValue({ x: 0.5, y: 0.5, scale: 0.5, rotation: 0, opacity: 1 }),
-  shareKindFor: jest.fn().mockReturnValue('saved'),
   deleteLook: jest.fn(),
 }));
 
 jest.mock('@/composer/notice', () => ({
   noticeForShare: jest.fn().mockReturnValue({ kind: 'info', text: 'Look saved.' }),
   EXPORT_ERROR_NOTICE: { kind: 'error', text: 'Export failed — try again.' },
-  canShareRow: jest.fn().mockReturnValue(false),
 }));
 
 jest.mock('@/composer', () => ({

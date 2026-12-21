@@ -9,18 +9,6 @@ import type { ShareResult } from './share';
 // the notice). M4-2 / D29.5.
 export type StudioNotice = { kind: 'info' | 'error'; text: string } | null;
 
-// A persisted look must exist before a share starts; the studio returns early on a
-// null row, sharing nothing. (This is the "nothing to share" guard.)
-export function canShareRow(row: SharedRow | null): row is SharedRow {
-    return row !== null;
-}
-
-// The minimal row the share step reads structurally (a `TryOn`/ShareResult carry
-// this). A row with no output path cannot be shared.
-export interface SharedRow {
-    outputPath: string | null;
-}
-
 // The studio's error surface for a failed export/save — the `notice` set in
 // `studio.tsx`'s `persist` catch. The M2-3 contract (D21.3): a failed export is
 // never silent, always a red error notice.
