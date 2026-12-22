@@ -14,9 +14,19 @@ export default function RootLayout() {
        // Boot path (single ingestion point, not per-screen mount — M1-4 / D19.6):
        // bring the schema to current, then idempotently ingest the bundled catalog.
        // runCatalogIngest gates on CATALOG_VERSION, so re-launches are a no-op.
-     initStore()
-       .then(runCatalogIngest)
-       .catch((e) => log.error('boot', 'store init / catalog ingest failed', e));
+      initStore()
+        .then(runCatalogIngest)
+        .then((result) => {
+          // #240: one INFO milestone per launch so the persisted log carries a
+          // boot baseline (not only failures): counts of rows written / skipped /
+          // gated-by-version. Exactly one entry; the failure path stays single-ERROR.
+          log.info('boot', 'store ready, catalog ingested', {
+            ingested: result.ingested,
+            skipped: result.skipped,
+            upToDate: result.upToDate,
+          });
+        })
+        .catch((e) => log.error('boot', 'store init / catalog ingest failed', e));
    }, []);
 
 return (
