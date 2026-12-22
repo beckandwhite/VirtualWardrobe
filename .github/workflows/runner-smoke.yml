@@ -1,7 +1,7 @@
 name: Private runner smoke
 
 # Runner provisioning and operations are documented in the homelab repository:
-# https://github.com/beckandwhite/homelab/tree/main/github-actions/runners/virtualwardrobe
+# https://github.com/beckandwhite/homelab/tree/main/github-actions/runners
 
 on:
   workflow_dispatch:
@@ -11,19 +11,31 @@ permissions:
 
 jobs:
   smoke:
+    # One leg per private runner architecture: x64 (g3, Docker) and arm64
+    # (mini-3, Lima VM). A leg queues until its runner is online.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            machine: x86_64
+          - arch: arm64
+            machine: aarch64
     runs-on:
       - self-hosted
       - linux
-      - x64
+      - ${{ matrix.arch }}
       - virtualwardrobe-private
     timeout-minutes: 5
+    env:
+      EXPECTED_MACHINE: ${{ matrix.machine }}
     steps:
       - name: Check runner identity
         shell: bash
         run: |
           set -euo pipefail
           test "$(uname -s)" = Linux
-          test "$(uname -m)" = x86_64
+          test "$(uname -m)" = "${EXPECTED_MACHINE}"
           test -n "${RUNNER_NAME}"
           test -n "${RUNNER_LABELS}"
           test -d "${GITHUB_WORKSPACE}"
