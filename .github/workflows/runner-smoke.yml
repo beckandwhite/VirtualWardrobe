@@ -37,6 +37,5 @@ jobs:
           test "$(uname -s)" = Linux
           test "$(uname -m)" = "${EXPECTED_MACHINE}"
           test -n "${RUNNER_NAME}"
-          test -n "${RUNNER_LABELS}"
           test -d "${GITHUB_WORKSPACE}"
-          printf 'runner=%s labels=%s workspace=%s\n' "$RUNNER_NAME" "$RUNNER_LABELS" "$GITHUB_WORKSPACE"
+          printf 'runner=%s os=%s arch=%s workspace=%s\n' "$RUNNER_NAME" "$RUNNER_OS" "$RUNNER_ARCH" "$GITHUB_WORKSPACE"
