@@ -16,7 +16,7 @@ The repo already validates deterministic logic, but the app’s user-facing beha
 - [app/onboarding.tsx](../app/onboarding.tsx)
 - [app/capture.tsx](../app/capture.tsx)
 - [app/(tabs)/wardrobe.tsx](../app/(tabs)/wardrobe.tsx)
-- [app/studio.tsx](../app/studio.tsx)
+- [app/(tabs)/studio.tsx](../app/(tabs)/studio.tsx)
 - [src/store/repo.ts](../src/store/repo.ts)
 
 ### Related behavior
@@ -177,4 +177,4 @@ The screen-level QA work is complete when:
 - [app/onboarding.tsx](../app/onboarding.tsx)
 - [app/capture.tsx](../app/capture.tsx)
 - [app/(tabs)/wardrobe.tsx](../app/(tabs)/wardrobe.tsx)
-- [app/studio.tsx](../app/studio.tsx)
+- [app/(tabs)/studio.tsx](../app/(tabs)/studio.tsx)

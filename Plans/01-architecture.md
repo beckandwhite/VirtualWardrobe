@@ -39,7 +39,9 @@
   `expo-image-manipulator`.
 - `src/store/` — `expo-sqlite` wrapper + schemas: `Item`, `BodyPhoto`, `TryOn`, `StoreItem`.
   The store is the single source of truth; UI is stateless w.r.t. persistence.
-- `app/` — Expo Router screens: `(onboarding)`, `(wardrobe)`, `studio`, `catalog`.
+- `app/` — Expo Router entry at `app/index.tsx`, five screens under `app/(tabs)/`
+  (`welcome`, `me`, `wardrobe`, `studio`, `looks`), and the `app/capture.tsx` modal.
+  Catalog browsing is embedded in Wardrobe; there is no standalone catalog route.
 - `assets/store.json` (+ images) — bundled catalog; ingested into the store on first run.
 
 ## 3. Data model (local, GDPR-clean — no personal data leaves device)
