@@ -35,8 +35,9 @@
 - `src/pose/PoseProvider.ts` — platform abstraction. Web impl = TFJS MoveNet; native impl =
   manual stub now, MediaPipe later. The composer only ever talks to this interface.
 - `src/composer/` — converts keypoints → an auto-scaled garment "box" transform, plus the
-  manual transform layer (position/scale/rotation/opacity), and export/share via
-  `expo-image-manipulator`.
+  manual transform layer (position/scale/rotation/opacity). Web export composites
+  body + garment via canvas; native export produces a garment-only JPEG via
+  `expo-image-manipulator`, shared through `expo-sharing`.
 - `src/store/` — `expo-sqlite` wrapper + schemas: `Item`, `BodyPhoto`, `TryOn`, `StoreItem`.
   The store is the single source of truth; UI is stateless w.r.t. persistence.
 - `app/` — Expo Router screens: `(onboarding)`, `(wardrobe)`, `studio`, `catalog`.
@@ -61,7 +62,9 @@ Transform math (auto-box from pose) is pure → unit-tested in `tests/`.
 2. `PoseProvider.estimate(bodyPhoto)` → keypoints (web) or `null` (native manual fallback).
 3. If keypoints: `computeGarmentBox(keypoints, garmentType)` → initial transform.
 4. Manual layer always available to override/adjust.
-5. `exportTryOn(composition)` → shared image + `TryOn` row.
+5. `exportTryOn(composition)` → composite JPEG on web, garment-only JPEG on native.
+   `persistLook` saves the body photo, item reference, transform and output path in
+   a `TryOn` row; `shareLook` downloads the web image or opens the native share sheet.
 
 ## 5. Cross-platform strategy
 - Web is the primary onboarding + demo path (no native tooling, instant).

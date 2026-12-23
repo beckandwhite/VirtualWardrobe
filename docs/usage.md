@@ -50,8 +50,13 @@ Available controls include:
 - rotation controls to angle it
 - opacity adjustment
 - reset to auto-placement if pose detection has placed it
-- save the final look
-- share the final composition
+- save a look record with its transform and exported image
+- download the composition on web, or open the native share sheet
+
+On **web**, export composites the body photo and transformed garment into a JPEG.
+On **iOS/Android**, export currently produces a garment-only JPEG, not the
+body-and-garment preview shown in Studio. The look still stores its transform,
+but native sharing does not export the composed preview.
 
 ### Pose behavior
 

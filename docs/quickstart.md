@@ -6,7 +6,7 @@ This project is a local-first virtual wardrobe app built with Expo + React Nativ
 - browse and filter your wardrobe
 - open a garment in the studio for try-on
 - use pose-aware auto-placement when the MoveNet model is available
-- save and share looks locally
+- save looks locally; download the composition on web or share a garment-only image on iOS/Android
 
 ## Prerequisites
 
