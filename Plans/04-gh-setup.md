@@ -28,9 +28,10 @@ Or, if you prefer fully manual, the equivalent `gh` commands are documented in
 
 ## Notes
 - `gh project` requires the `project` scope on the token (it's the #1 gotcha).
-- GitHub Projects v2 is used; the built-in `Status` field remains unchanged because GitHub does
-   not allow deleting it. The custom `Board Status` field has `Backlog`, `To Do`, `In Progress`,
-   `Done`, and `Shipped`.
+- GitHub Projects v2 is used. The operational `Status` field has `Ideas`,
+  `Planning/Grilling`, `Ready to pickup`, `In Progress`, and `Done` (see `AGENTS.md`).
+  The legacy custom `Board Status` field remains with `Backlog`, `To Do`,
+  `In Progress`, `Done`, and `Shipped`; it is a different field with different IDs.
 - The generator checks existing milestones, issues, and project cards before creating them.
 
 ## Conventions

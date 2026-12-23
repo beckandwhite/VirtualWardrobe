@@ -10,8 +10,8 @@ Local-first virtual wardrobe + **pose-aware try-on**. One Expo codebase, shipped
 
 > Status: **active development.** M0 Foundations, M1 Wardrobe, M2 Try-On, M6 Language & i18n,
 > and M7 UX Refinement are shipped; M3–M5 are partially complete. The GitHub project and issue
-> backlog are live — [`Plans/02-product-backlog.md`](Plans/02-product-backlog.md) carries the
-> authoritative milestone status; see [`Plans/04-gh-setup.md`](Plans/04-gh-setup.md) and
+> backlog are live and authoritative; [`Plans/02-product-backlog.md`](Plans/02-product-backlog.md)
+> is a concise local milestone summary. See [`Plans/04-gh-setup.md`](Plans/04-gh-setup.md) and
 > [`AGENTS.md`](AGENTS.md) for the sync workflow.
 
 ## Why it exists
