@@ -69,10 +69,10 @@ npm run ios
 ## 4. First run workflow
 
 1. Open the app.
-2. Accept the onboarding camera permission prompt if prompted.
-3. You will be redirected to the wardrobe screen.
+2. Read the Welcome screen, choose a language if needed, and tap Continue.
+3. If no body photo is set, Continue opens the Me tab. Choose a body photo from your library, then open the Wardrobe tab. If a photo is already set, Continue opens Wardrobe directly.
 4. Tap the plus button to add a garment image.
-5. Choose a photo from your library or take one with the camera.
+5. Choose a photo from your library (or use the camera on iOS/Android), review it, and keep the original or the available cutout to add the garment.
 6. Open a garment from the wardrobe and launch the studio.
 7. Adjust the garment position, scale, rotation, and opacity.
 8. Save or share the result.
