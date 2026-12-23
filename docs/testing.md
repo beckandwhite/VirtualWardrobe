@@ -97,7 +97,8 @@ The project contains helper scripts for the pose model path and web smoke checks
 npm run e2e:pose:check
 ```
 
-This validates the model-path decision logic used by the automatic pose flow.
+This validates the legacy smoke harness's path-selection logic, not the app's
+pose inference or browser rendering.
 
 ### Full pose smoke script
 
@@ -105,7 +106,45 @@ This validates the model-path decision logic used by the automatic pose flow.
 npm run e2e:pose
 ```
 
-This is intended to run in a browser-capable environment. It may be skipped or adapted depending on whether the model assets are available on the machine.
+This legacy harness opens `/studio` and captures a screenshot. If Playwright
+cannot be imported it skips the browser pass and runs its pure self-test.
+Otherwise Chromium is required. A missing model selects the manual path rather
+than skipping the browser. Status-wait timeouts are logged without failing, and
+console errors are only counted: **exit 0 does not prove successful placement or
+a healthy screen**. Use the web smoke below for regression validation.
+
+### Web regression smoke
+
+Install Chromium after installing project dependencies, then run:
+
+```bash
+npx playwright install chromium
+npm run e2e:web:check
+npm run e2e:web
+```
+
+On Linux, use `npx playwright install --with-deps chromium` to install the browser
+and its OS dependencies. Playwright is already a project devDependency.
+
+`e2e:web:check` is browser-free. The browser smoke checks first-run entry routing,
+Wardrobe content, Studio status, Save & share, screenshot creation, Welcome
+language choices, and Me feedback links. Missing required assertions and fatal
+app errors fail the report; expected manual-fallback warnings and classified
+resource-load failures are recorded separately. Reports are written to
+`docs/screenshots/web-last-run.md` and `.json`, with `web-*.png` screenshots.
+If Playwright cannot be imported, the harness emits a skipped report; that is
+not a verified browser pass. Missing Chromium is a launch failure.
+
+| Variable | Default | Smoke-harness behavior |
+| --- | --- | --- |
+| `MOVENET_MODEL_URL` | unset | Selects `auto` only when nonempty and the staged `public/pose/movenet-singlepose-lite/` directory is nonempty; otherwise selects `manual`. Applies to both smoke scripts. |
+| `EXPO_WEB_PORT` | `8081` | Port of the Expo server started by `e2e:web`. |
+| `EXPO_WEB_URL` | `http://localhost:<EXPO_WEB_PORT>` | Base URL visited by `e2e:web`; it does not suppress starting the local server. |
+
+`MOVENET_MODEL_URL` selects the harness's expected path; it does **not** configure
+the app model URL (`src/pose/modelUrl.ts`). For the model-absent CI path, leave it
+unset and do not stage model bytes. For an auto-path investigation, first run
+`npm run fetch:pose` and set it to `/pose/movenet-singlepose-lite/model.json`.
 
 ## Good local validation loop
 
