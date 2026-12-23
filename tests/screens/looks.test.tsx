@@ -15,7 +15,7 @@
  * Boundaries are mocked at the module level — no SQLite, no router, no i18n core:
  *   - @/store                    — r.listTryOns() is the "store hook" that feeds
  *                                  the list (mocked per the issue note);
- *   - @/composer/share           — deleteLook / shareLook / reopenTransform;
+ *   - @/composer/share           — deleteLook / shareLook;
  *   - @/navigation/useGuardedPush — the guarded push wrapper the screen calls;
  *   - @/i18n/useI18n             — t() returns the key so assertions stay stable;
  *   - expo-router                — never reached at runtime (routes.ts only
@@ -65,7 +65,6 @@ jest.mock('@/store', () => ({
 jest.mock('@/composer/share', () => ({
   deleteLook: jest.fn(),
   shareLook: jest.fn(),
-  reopenTransform: jest.fn(),
 }));
 
 jest.mock('@/i18n/useI18n', () => ({
@@ -262,7 +261,6 @@ describe('LooksScreen', () => {
     expect(mockPush).toHaveBeenCalledWith(studioHref(look.itemId));
     expect(mockPush).toHaveBeenCalledWith('/studio?id=42');
     // The studio re-applies the stored transform on mount; this screen only
-    // navigates with the item id, so no reopenTransform call happens here.
-    expect(shareModule.reopenTransform).not.toHaveBeenCalled();
+    // navigates with the item id — no share-side reopen call happens here.
   });
 });

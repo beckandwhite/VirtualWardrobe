@@ -1,7 +1,6 @@
 import {
    noticeForShare,
    EXPORT_ERROR_NOTICE,
-   canShareRow,
    type StudioNotice,
 } from '../../src/composer/notice';
 
@@ -36,25 +35,17 @@ describe('EXPORT_ERROR_NOTICE', () => {
    it('is a red error notice so a failed export is never silent', () => {
       expect(EXPORT_ERROR_NOTICE?.kind).toBe('error');
       expect(EXPORT_ERROR_NOTICE?.text).toContain('Export failed');
-     });
+   });
 });
 
-describe('canShareRow', () => {
-   it('shares a persisted look and guards against a null row', () => {
-      expect(canShareRow({ outputPath: 'file:///out.jpg' })).toBe(true);
-      expect(canShareRow({ outputPath: null })).toBe(true);
-      expect(canShareRow(null)).toBe(false);
-     });
-});
-
-// The full save→share decision end to end, without a UI: a persistent row is
-// required to start a share (the studio's `if (!row) return`), a null row is the
-// "nothing to share" branch, and a present row maps to a notice by its kind.
+// The full save→share decision end to end, without a UI: a null row is the
+// "nothing to share" branch (the studio's `if (!row) return`), and a present row
+// maps to a notice by its kind.
 function shareOutcome(
     persistedRow: { outputPath: string | null } | null,
     shareResult: { kind: 'shared' | 'downloaded' | 'error' },
 ): StudioNotice {
-    if (!canShareRow(persistedRow)) return null;
+    if (!persistedRow) return null;
     return noticeForShare(shareResult);
 }
 
