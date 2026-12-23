@@ -341,8 +341,9 @@ dev build** via `expo-dev-client` + EAS. Expo Go stays valid for pure-JS/web wor
 
 ### What M5-4 added
 
-- `expo-dev-client` + `expo-modules-core` as direct dependencies (pinned `~57.0.19`
-  to match Expo SDK 57).
+- `expo-dev-client` + `expo-modules-core` as direct dependencies. The current
+  project uses Expo SDK 58; see `package.json` and `package-lock.json` for the
+  declared ranges and installed versions.
 - `eas.json` with `development` / `preview` / `production` profiles.
 - `app.json` native identifiers: `ios.bundleIdentifier` and `android.package`
   (`com.beckandwhite.virtualwardrobe`).

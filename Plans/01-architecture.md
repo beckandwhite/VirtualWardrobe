@@ -73,7 +73,8 @@ Transform math (auto-box from pose) is pure → unit-tested in `tests/`.
 - These are deliberately out of scope to keep the first milestone shippable.
 
 ## 7. Tooling
-- Expo (SDK 51/52+) + TypeScript strict + Expo Router.
+- Expo SDK 58 + TypeScript strict + Expo Router (see `package.json` and
+  `package-lock.json` for dependency ranges and locked versions).
 - Reanimated for drag/scale; `expo-camera`, `expo-image-picker`, `expo-image-manipulator`,
   `expo-sqlite`.
 - Pose: Web = `@tensorflow-models/pose-detection`; native later = `@mediapipe/tasks-vision`
