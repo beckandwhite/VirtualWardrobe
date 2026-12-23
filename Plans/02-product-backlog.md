@@ -317,3 +317,53 @@ Merged/closed in grooming: **M7-3 (#55)** and **M7-4 (#56)** folded into the M7-
 - [ ] No console errors on the happy path; failures handled gracefully.
 - [ ] For `ml`: a screenshot + one-run demo note attached.
 - [ ] For `spike`: written conclusion (go / no-go) and an ADR if it changes a plan.
+
+## Architecture audit ledger — 2026-12-23
+
+Parent: [#262](https://github.com/beckandwhite/VirtualWardrobe/issues/262). GitHub bodies contain
+the full specifications; all five findings are open in M8 Architecture and await Sizer labels.
+No application fixes were implemented during this audit.
+
+| Finding | Domain | Durable decision | GH # |
+|---------|--------|------------------|------|
+| Preview/export garment geometry drift | arch | Preserve contain-fit proportions and stage aspect ratio through shared geometry | [#263](https://github.com/beckandwhite/VirtualWardrobe/issues/263) |
+| Duplicated catalog copy actions / mixed ID spaces | tech-debt | One private copy procedure; Added state uses catalog IDs, navigation uses wardrobe IDs | [#265](https://github.com/beckandwhite/VirtualWardrobe/issues/265) |
+| Capture cleanup precedes successful persistence | arch | Persist first, retain review/resources on failure, exclude concurrent review actions | [#267](https://github.com/beckandwhite/VirtualWardrobe/issues/267) |
+| MoveNet pixel coordinates violate PoseProvider contract | arch | Normalize once at the web adapter using intrinsic image dimensions | [#268](https://github.com/beckandwhite/VirtualWardrobe/issues/268) |
+| Skeleton assumes filtered array positions / mixes coordinate spaces | arch | Named edges and pure pixel-space projection within studio | [#269](https://github.com/beckandwhite/VirtualWardrobe/issues/269) |
+
+Dependencies: geometry and skeleton tests can use normalized manual fixtures independently of
+#268. Existing composer-helper debt remains #235; canvas-internal deduplication #236 is verified
+resolved. Multi-write look persistence is an observation on #225 and the parent, not a fully
+specified new work item. Baseline: typecheck/lint pass; 54 Jest suites / 458 tests pass.
+
+## Security audit ledger — 2026-12-23
+
+Parent: [#270](https://github.com/beckandwhite/VirtualWardrobe/issues/270). Audited GitHub main
+`65eabe75089978a0fbe31d8e9f78b06b2ea2beee`; no application fixes implemented.
+
+| Finding | Domain | Durable decision | GH # |
+|---------|--------|------------------|------|
+| Dependency gate passes empty/error npm reports | security / MEDIUM | Extract one testable CI gate; fail closed on process/schema failures while preserving advisory acceptance policy | [#271](https://github.com/beckandwhite/VirtualWardrobe/issues/271) |
+
+#271 is an open native sub-issue of #270 in M9 Security, ready for pickup and awaiting Sizer.
+Dependency advisory evidence was added to existing #124 (parse5 reproduction, plist binary-parser
+false positive, unchanged accepted zod risk); action pinning #243 is verified resolved. These
+existing items retain their original parents. No dependency remediation is bundled into #271.
+
+## DevOps audit ledger — 2026-12-23
+
+Parent: [#289](https://github.com/beckandwhite/VirtualWardrobe/issues/289). Audited GitHub main
+`65eabe75089978a0fbe31d8e9f78b06b2ea2beee`; no infrastructure/application fixes implemented.
+Both findings are open native sub-issues in M5 Devops, ready for pickup and awaiting Sizer labels.
+
+| Finding | Domain | Durable decision | GH # |
+|---------|--------|------------------|------|
+| Auto-merge is not bound to the checked revision | devops / MEDIUM | Pass the checked SHA through `--match-head-commit` in both merge modes; test the production shell offline | [#291](https://github.com/beckandwhite/VirtualWardrobe/issues/291) |
+| Asset provisioning rejects supported model flags | devops | Normalize bare variant names to manifest keys; retain qualified aliases and integrity checks | [#290](https://github.com/beckandwhite/VirtualWardrobe/issues/290) |
+
+Existing #228 owns broken web bundling; #242 retains the owner's branch-protection hold while
+web smoke is red. Dependency audit failures remain #124, with scan-error handling separately
+owned by #271. Action pins #243 and sensitive-file ignore patterns #244 are verified resolved.
+Private-runner smoke updates are already in PR #257. No release destination or settings changes
+were inferred or performed. Existing local planning edits were preserved.

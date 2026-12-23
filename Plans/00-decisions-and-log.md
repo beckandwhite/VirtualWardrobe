@@ -1267,3 +1267,60 @@ and the skippable `e2e:web` all green.
 - **Consequences:** no bare `console.warn/error` remains in `src/` or `app/`. Console output format
   changed from ad-hoc strings to `[scope] message`. Logs may contain file URIs and stack traces —
   no user photos or settings values are logged; a share-logs UI is not part of #98.
+
+## 2026-12-23 — Architecture audit #262
+
+- **D64: Preserve existing abstractions with targeted boundary corrections, not a framework rewrite.**
+  Findings are specified in GitHub and not implemented during the audit:
+  - #268: normalize MoveNet pixel coordinates once in the web adapter using intrinsic decoded-image
+    dimensions; preserve the normalized PoseProvider contract and reject invalid dimensions.
+  - #263: share contain-fit garment geometry between studio and web export, and choose export
+    dimensions by uniform scaling of the stage. Keep Transform JSON and native garment-only export.
+  - #267: move capture review commit into a narrow operation; successful insertion precedes image
+    cleanup, while failed writes retain review and resources. Exclude concurrent finalize/retry actions.
+  - #265: share the two catalog CTA copy procedures privately within CatalogSection, keeping source
+    catalog IDs separate from inserted wardrobe IDs for feedback and navigation.
+  - #269: address skeleton joints by name and project all primitives consistently into stage pixels;
+    retain the existing View renderer and leave body letterboxing separate.
+- **Evidence:** current `origin/main` app source matches the clean checkout used for the audit.
+  The detector's installed implementation returns pixel coordinates; executable probes confirmed
+  coordinate mismatch, non-square preview/export divergence, and cleanup on failed capture insert.
+  Baseline typecheck/lint and 54 Jest suites / 458 tests pass; no native/browser runtime proof claimed.
+- **Deferred observation:** `persistLook` spans multiple independent writes. Recorded on #225 and
+  #262 without an autonomous issue because web/native transaction isolation and repository concurrency
+  need a complete design first. Existing #235 remains the owner of unused composer helpers; #236's
+  canvas-only deduplication is verified resolved, not reopened.
+
+## 2026-12-23 — Security audit #270
+
+- **Security gate decision (#271):** extract the npm advisory gate into one CI-owned ES module
+  with process-result/report-schema validation and offline Node tests. Preserve the existing GHSA
+  allowlist semantics; an unavailable/malformed scan must fail, not imply no vulnerabilities.
+  Empty stdout and npm error JSON both reproduced exit 0 in the current gate. No fix implemented.
+- **Dependency triage:** honor duplicate ownership on #124; added parse5 CVE-2026-133245
+  reproduction and evidence that plist 3.1.1 lacks the advisory's vulnerable binary parser.
+  Leave existing zod acceptance unchanged; do not blindly force toolchain downgrades.
+- **Evidence:** clean snapshot of GitHub main `65eabe75089978a0fbe31d8e9f78b06b2ea2beee`;
+  Semgrep 0 results/0 errors, Gitleaks no filesystem/recent-history leaks, npm 3 high advisory
+  roots (not 18 distinct findings). Stale-local action-tag results are resolved by #243/#254.
+  No application test-suite, browser/native penetration test, or full-history proof claimed.
+
+## 2026-12-23 — DevOps audit #289
+
+- **Merge revision binding (#291):** use `gh pr merge --match-head-commit` with the same SHA
+  whose CI passed, in both existing merge modes. A reread retains a race; future protection
+  settings (#242) do not replace this workflow invariant. Exact main shell executed against
+  a local mock requests an unguarded A-to-B merge and exits 0; guard-only substitution exits 1.
+  This is an offline simulation, not evidence of a real unauthorized merge.
+- **Provisioning CLI (#290):** accept the advertised bare background-removal model names,
+  normalize to the existing three manifest keys, and preserve qualified aliases/default quint8.
+  Both `--model=isnet_fp16` and `--model=isnet` currently exit 2 before any network/download.
+  Keep production SHA-256 checks and assets unchanged; verification uses isolated offline tests.
+- **Deduplication:** current main snapshot is `65eabe75089978a0fbe31d8e9f78b06b2ea2beee`.
+  Added live CI evidence to #228/#124, protection/ruleset evidence to #242, and resolution
+  evidence to #243/#244. PR #257 already owns private-runner smoke changes. No new audit
+  parent, reparenting of existing findings, secret escalation, settings mutation, or fixes.
+- **Limits:** no container remains in this repo; runner provisioning is maintained in homelab.
+  No application environment variables require an env template. No release tags/publish
+  workflow exist, but distribution destination and native signing are not assumed by this audit.
+  Full local CI/browser/native builds and full-history secret scanning were not performed.
