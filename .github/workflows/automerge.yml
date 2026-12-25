@@ -10,6 +10,7 @@ on:
     types: [submitted, dismissed]
 
 permissions:
+  actions: read
   contents: write
   pull-requests: write
 
