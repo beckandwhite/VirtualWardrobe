@@ -12,6 +12,7 @@
  * avoids the worklet runner that the official /mock entry requires.
  */
 import React from 'react';
+import { StyleSheet } from 'react-native';
 import { render, fireEvent, waitFor } from '@testing-library/react-native';
 
 // ── module-level mocks ────────────────────────────────────────────────────────
@@ -124,6 +125,36 @@ const STUB_GARMENT_ITEM = {
   imagePath: 'file:///shirt.jpg',
 };
 
+// Five named joints: four named edges are present (shoulder bar, two side
+// bars, hip bar); elbows/wrists/knees/ankles/eyes/ears are missing and only
+// omit their incident edges.
+const NAMED_KEYPOINTS = [
+  { name: 'left_shoulder', x: 0.25, y: 0.5 },
+  { name: 'right_shoulder', x: 0.75, y: 0.5 },
+  { name: 'left_hip', x: 0.3, y: 0.7 },
+  { name: 'right_hip', x: 0.7, y: 0.7 },
+  { name: 'nose', x: 0.5, y: 0.2 },
+];
+
+// Loads a garment, lands named keypoints, and measures the 400×800 stage so
+// the projector can emit pixel geometry.
+async function renderWithPose() {
+  (mockR.listItems as jest.Mock).mockResolvedValue({
+    ok: true,
+    value: [STUB_GARMENT_ITEM],
+  });
+  mockSafeEstimate.mockResolvedValue(NAMED_KEYPOINTS);
+  const utils = await render(<StudioScreen />);
+  // Keypoints applied → the manual banner closes.
+  await waitFor(() =>
+    expect(utils.queryByText('studio.banner.manual')).toBeNull(),
+  );
+  await fireEvent(utils.getByTestId('studio-stage'), 'layout', {
+    nativeEvent: { layout: { width: 400, height: 800 } },
+  });
+  return utils;
+}
+
 // ── tests ─────────────────────────────────────────────────────────────────────
 
 describe('StudioScreen', () => {
@@ -183,5 +214,58 @@ describe('StudioScreen', () => {
     await waitFor(() => expect(getByText('Export failed — try again.')).toBeTruthy());
     await fireEvent.press(getByText('×'));
     expect(queryByText('Export failed — try again.')).toBeNull();
+  });
+
+  it('projects named keypoints into stage-pixel segments and dots when toggled on', async () => {
+    const { getByText, getAllByTestId } = await renderWithPose();
+    await fireEvent.press(getByText('studio.skeleton.off'));
+
+    await waitFor(() => expect(getAllByTestId('skeleton-segment')).toHaveLength(4));
+    expect(getAllByTestId('skeleton-dot')).toHaveLength(5);
+
+    const segmentStyles = getAllByTestId('skeleton-segment').map((node) =>
+      StyleSheet.flatten(node.props.style),
+    );
+    // left_shoulder (0.25, 0.5) – right_shoulder (0.75, 0.5) on a 400×800
+    // stage: endpoints (100, 400)–(300, 400) → a 200px bar centred at (200, 400).
+    expect(segmentStyles).toContainEqual(
+      expect.objectContaining({ left: 100, top: 399, width: 200, height: 2 }),
+    );
+    const dotStyles = getAllByTestId('skeleton-dot').map((node) =>
+      StyleSheet.flatten(node.props.style),
+    );
+    // nose (0.5, 0.2) → (200, 160) minus the 3px dot radius.
+    expect(dotStyles).toContainEqual(
+      expect.objectContaining({ left: 197, top: 157 }),
+    );
+  });
+
+  it('toggles the skeleton overlay on and off without changing other behavior', async () => {
+    const { getByText, getAllByTestId, queryAllByTestId } = await renderWithPose();
+
+    // Off by default: no overlay in the tree, label offers "on".
+    expect(getByText('studio.skeleton.off')).toBeTruthy();
+    expect(queryAllByTestId('skeleton-overlay')).toHaveLength(0);
+
+    await fireEvent.press(getByText('studio.skeleton.off'));
+    expect(getByText('studio.skeleton.on')).toBeTruthy();
+    await waitFor(() => expect(getAllByTestId('skeleton-segment')).toHaveLength(4));
+
+    await fireEvent.press(getByText('studio.skeleton.on'));
+    expect(getByText('studio.skeleton.off')).toBeTruthy();
+    expect(queryAllByTestId('skeleton-overlay')).toHaveLength(0);
+  });
+
+  it('keeps the skeleton overlay hidden when no keypoints are detected', async () => {
+    (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
+    mockSafeEstimate.mockResolvedValue([]);
+    const { getByTestId, getByText, queryAllByTestId } = await render(<StudioScreen />);
+    await waitFor(() => expect(mockSafeEstimate).toHaveBeenCalled());
+    await fireEvent(getByTestId('studio-stage'), 'layout', {
+      nativeEvent: { layout: { width: 400, height: 800 } },
+    });
+    await fireEvent.press(getByText('studio.skeleton.off'));
+    expect(getByText('studio.skeleton.on')).toBeTruthy();
+    expect(queryAllByTestId('skeleton-overlay')).toHaveLength(0);
   });
 });

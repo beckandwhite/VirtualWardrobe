@@ -17,7 +17,7 @@ export default function StudioScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.stage} onLayout={studio.onLayout}>
+      <View style={styles.stage} testID="studio-stage" onLayout={studio.onLayout}>
         <Image
           source={studio.bodySource}
           style={StyleSheet.absoluteFill}
@@ -34,10 +34,15 @@ export default function StudioScreen() {
           />
         </Animated.View>
         {studio.overlay.skeletonVisible && (
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <View
+            pointerEvents="none"
+            style={StyleSheet.absoluteFill}
+            testID="skeleton-overlay"
+          >
             {studio.overlay.skeletonSegments.map((segment) => (
               <View
                 key={segment.key}
+                testID="skeleton-segment"
                 style={{
                   position: 'absolute',
                   left: segment.left,
@@ -52,6 +57,7 @@ export default function StudioScreen() {
             {studio.overlay.skeletonDots.map((dot) => (
               <View
                 key={dot.key}
+                testID="skeleton-dot"
                 style={[
                   styles.skeletonDot,
                   { left: dot.left, top: dot.top },

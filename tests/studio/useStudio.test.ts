@@ -1,6 +1,7 @@
-import { renderHook, waitFor } from '@testing-library/react-native';
+import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useStudio } from '@/studio/useStudio';
 import { r } from '@/store';
+import * as pose from '@/pose';
 
 jest.mock('@/store', () => ({
   r: {
@@ -51,6 +52,7 @@ jest.mock('@/i18n/useI18n', () => ({
 }));
 
 const mockRepo = r as jest.Mocked<typeof r>;
+const mockSafeEstimate = pose.safeEstimate as jest.Mock;
 
 describe('useStudio', () => {
   beforeEach(() => {
@@ -108,5 +110,90 @@ describe('useStudio', () => {
     expect(result.current.onSave).toEqual(expect.any(Function));
     expect(result.current.onPickBody).toEqual(expect.any(Function));
     expect(result.current.onPickGarment).toEqual(expect.any(Function));
+  });
+
+  it('projects named keypoints into stage-pixel skeleton geometry when toggled on', async () => {
+    mockSafeEstimate.mockResolvedValue([
+      { name: 'left_shoulder', x: 0.25, y: 0.5 },
+      { name: 'right_shoulder', x: 0.75, y: 0.5 },
+      { name: 'nose', x: 0.5, y: 0.1 },
+    ]);
+    const { result } = await renderHook(() =>
+      useStudio({ id: '7', source: 'wardrobe' }),
+    );
+
+    // autoPlaced flips once the pose estimation lands.
+    await waitFor(() =>
+      expect(result.current.pose.autoPlaced).toBe(true),
+    );
+    await act(async () => {
+      result.current.onLayout({
+        nativeEvent: { layout: { width: 400, height: 800 } },
+      });
+    });
+    await act(async () => {
+      result.current.onToggleSkeleton();
+    });
+
+    expect(result.current.controls.showSkeleton).toBe(true);
+    expect(result.current.overlay.skeletonVisible).toBe(true);
+    // Only the shoulder edge is present: the nose has no eyes/ears to join.
+    expect(result.current.overlay.skeletonSegments).toEqual([
+      {
+        key: 'seg-left_shoulder-right_shoulder',
+        left: 100,
+        top: 399,
+        width: 200,
+        angle: 0,
+      },
+    ]);
+    expect(result.current.overlay.skeletonDots).toHaveLength(3);
+    expect(result.current.overlay.skeletonDots).toContainEqual(
+      expect.objectContaining({ key: 'dot-nose', left: 197, top: 77 }),
+    );
+  });
+
+  it('hides skeleton geometry again when toggled back off', async () => {
+    mockSafeEstimate.mockResolvedValue([
+      { name: 'left_shoulder', x: 0.25, y: 0.5 },
+      { name: 'right_shoulder', x: 0.75, y: 0.5 },
+    ]);
+    const { result } = await renderHook(() =>
+      useStudio({ id: '7', source: 'wardrobe' }),
+    );
+    await waitFor(() =>
+      expect(result.current.pose.autoPlaced).toBe(true),
+    );
+    await act(async () => {
+      result.current.onLayout({
+        nativeEvent: { layout: { width: 400, height: 800 } },
+      });
+    });
+    await act(async () => {
+      result.current.onToggleSkeleton();
+    });
+    expect(result.current.overlay.skeletonVisible).toBe(true);
+    await act(async () => {
+      result.current.onToggleSkeleton();
+    });
+    expect(result.current.controls.showSkeleton).toBe(false);
+    expect(result.current.overlay.skeletonVisible).toBe(false);
+    expect(result.current.overlay.skeletonSegments).toEqual([]);
+    expect(result.current.overlay.skeletonDots).toEqual([]);
+  });
+
+  it('keeps the skeleton overlay hidden while no keypoints are detected', async () => {
+    mockSafeEstimate.mockResolvedValue([]);
+    const { result } = await renderHook(() =>
+      useStudio({ id: '7', source: 'wardrobe' }),
+    );
+    await waitFor(() => expect(result.current.garment).toBeTruthy());
+    await act(async () => {
+      result.current.onToggleSkeleton();
+    });
+    expect(result.current.controls.showSkeleton).toBe(true);
+    expect(result.current.overlay.skeletonVisible).toBe(false);
+    expect(result.current.overlay.skeletonSegments).toEqual([]);
+    expect(result.current.overlay.skeletonDots).toEqual([]);
   });
 });

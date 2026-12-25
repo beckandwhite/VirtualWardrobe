@@ -32,33 +32,13 @@ import {
 import { EXPORT_ERROR_NOTICE, noticeForShare } from '@/composer/notice';
 import { useI18n } from '@/i18n/useI18n';
 import { resolveBodySource } from '@/studio/bodySource';
+import { projectSkeleton } from '@/studio/skeleton';
 import { parseItemId } from '@/navigation/routes';
 import sampleBody from '../../assets/sample/body.png';
 import sampleGarment from '../../assets/sample/garment.png';
 import { log } from '@/log';
 
 const CATALOG_PLACEHOLDER = 'catalog://placeholder';
-
-const SKELETON_KEYS = [
-  [5, 11],
-  [11, 12],
-  [12, 23],
-  [12, 14],
-  [14, 16],
-  [23, 25],
-  [25, 27],
-  [6, 12],
-  [6, 11],
-  [5, 6],
-  [5, 7],
-  [7, 9],
-  [7, 5],
-  [6, 8],
-  [8, 10],
-  [1, 2],
-  [1, 3],
-  [2, 4],
-] as const;
 
 export interface StudioRouteParams {
   id?: string | string[];
@@ -71,34 +51,6 @@ export interface StudioGarment {
   name: string;
   imagePath: string;
   inWardrobe: boolean;
-}
-
-interface SkeletonSegment {
-  key: string;
-  left: number;
-  top: number;
-  width: number;
-  angle: number;
-}
-
-interface SkeletonDot {
-  key: string;
-  left: number;
-  top: number;
-}
-
-function lineBetween(
-  a: Pick<Keypoint, 'x' | 'y'>,
-  b: Pick<Keypoint, 'x' | 'y'>,
-): Omit<SkeletonSegment, 'key'> {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return {
-    left: Math.min(a.x, b.x),
-    top: Math.min(a.y, b.y),
-    width: Math.hypot(dx, dy),
-    angle: Math.atan2(dy, dx),
-  };
 }
 
 function toGarment(item: Item): StudioGarment {
@@ -434,24 +386,12 @@ export function useStudio(params: StudioRouteParams) {
 
   const showSkeletonOverlay =
     showSkeleton && keypoints.length > 0 && garment !== null;
-  const skeletonSegments = useMemo<SkeletonSegment[]>(() => {
-    if (!showSkeletonOverlay) return [];
-    return SKELETON_KEYS.flatMap(([a, b], index) => {
-      const first = keypoints[a];
-      const second = keypoints[b];
-      return first && second
-        ? [{ key: `seg-${index}`, ...lineBetween(first, second) }]
-        : [];
-    });
-  }, [showSkeletonOverlay, keypoints]);
-  const skeletonDots = useMemo<SkeletonDot[]>(() => {
-    if (!showSkeletonOverlay) return [];
-    return keypoints.map((point, index) => ({
-      key: `kp-${index}`,
-      left: point.x * dims.w - 3,
-      top: point.y * dims.h - 3,
-    }));
-  }, [showSkeletonOverlay, keypoints, dims.w, dims.h]);
+  // The projector joins joints by name and emits stage-pixel geometry; the
+  // screen places those values directly (center-origin segment rotation).
+  const skeleton = useMemo(() => {
+    if (!showSkeletonOverlay) return { segments: [], dots: [] };
+    return projectSkeleton(keypoints, dims);
+  }, [showSkeletonOverlay, keypoints, dims]);
 
   return {
     garment,
@@ -505,8 +445,8 @@ export function useStudio(params: StudioRouteParams) {
       garmentStyle,
       panHandlers: panResponder.panHandlers,
       skeletonVisible: showSkeletonOverlay,
-      skeletonSegments,
-      skeletonDots,
+      skeletonSegments: skeleton.segments,
+      skeletonDots: skeleton.dots,
     },
     text: {
       manualBanner: t('studio.banner.manual'),
