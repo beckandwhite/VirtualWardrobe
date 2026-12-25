@@ -18,6 +18,11 @@ function resolveSource(item: StoreItem): ImageSourcePropType {
   return { uri: PLACEHOLDER_URIS[item.category] };
 }
 
+// The two catalog CTAs run one copy procedure; only the success effect differs:
+// `add` records the source catalog id and replaces to the wardrobe, `try-on`
+// deep-links the studio with the inserted Item's id (#265).
+type CopyMode = 'add' | 'try-on';
+
 // Self-contained catalog grid: lists the bundled placeholder store, and lets a
 // StoreItem be copied into a real user Item via "add to wardrobe" / "try on".
 // M7-2b embeds this beneath the own-clothes section in the Wardrobe tab, so it
@@ -28,7 +33,10 @@ export default function CatalogSection() {
   const [items, setItems] = useState<StoreItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<AppError | null>(null);
-  const [copiedId, setCopiedId] = useState<number | null>(null);
+  // Catalog ids already copied this mount. The Added feedback is keyed by the
+  // source catalog id — the inserted wardrobe Item gets an unrelated id from
+  // another table, so the returned id must never drive this state (#265).
+  const [addedIds, setAddedIds] = useState<Set<number>>(() => new Set());
   // A catalog action copies a StoreItem into a real Item before navigating; this
   // in-flight latch drops a double-tap so we never insert twice / stack two screens
   // (the guarded-push target is a fresh id each time, so a time latch is what fits
@@ -53,61 +61,47 @@ export default function CatalogSection() {
     void load();
   }, [load]);
 
-  // "Add to wardrobe" copies the catalog entry into a real user Item (distinct
-  // id, source 'user', tags ['catalog']) and bounces to the wardrobe tab.
-  const addToWardrobe = useCallback(async (entry: StoreItem) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    try {
-      const inserted = await r.insertItem({
-        type: entry.category,
-        name: entry.name,
-        color: entry.color,
-        tags: ['catalog'],
-        imagePath: entry.imagePaths[0] ?? '',
-      });
-      // #115: a failed copy is surfaced (not crashed through); the latch still
-      // releases in the finally so the user can retry.
-      if (!inserted.ok) {
-        setError(inserted.error);
-        log.error('catalog', 'add failed', inserted.error);
-        return;
+  // Both CTAs delegate to this one copy procedure: map the catalog entry onto
+  // the same NewItem fields, insert it behind the in-flight latch, then diverge
+  // only on success — `add` records the source catalog id for the Added feedback
+  // and replaces to the wardrobe; `try-on` deep-links the studio with the
+  // inserted Item's id, preselecting it exactly like a wardrobe item. A failed
+  // copy surfaces the typed error (not a crash) and does not navigate; the latch
+  // always releases in the finally so the user can retry.
+  const copyToWardrobe = useCallback(
+    async (entry: StoreItem, mode: CopyMode) => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      try {
+        const inserted = await r.insertItem({
+          type: entry.category,
+          name: entry.name,
+          color: entry.color,
+          tags: ['catalog'],
+          imagePath: entry.imagePaths[0] ?? '',
+        });
+        if (!inserted.ok) {
+          setError(inserted.error);
+          log.error('catalog', `${mode} failed`, inserted.error);
+          return;
+        }
+        setError(null);
+        if (mode === 'add') {
+          setAddedIds((prev) => new Set(prev).add(entry.id));
+          router.replace(WARDROBE_HREF);
+        } else {
+          router.push(studioHref(inserted.value.id));
+        }
+      } finally {
+        inFlight.current = false;
       }
-      setError(null);
-      setCopiedId(inserted.value.id);
-      router.replace(WARDROBE_HREF);
-    } finally {
-      inFlight.current = false;
-    }
-  }, []);
-
-  // "Try on" copies to a user Item first, then deep-links the studio with that
-  // id — preselecting it exactly like a wardrobe item.
-  const tryOn = useCallback(async (entry: StoreItem) => {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    try {
-      const inserted = await r.insertItem({
-        type: entry.category,
-        name: entry.name,
-        color: entry.color,
-        tags: ['catalog'],
-        imagePath: entry.imagePaths[0] ?? '',
-      });
-      if (!inserted.ok) {
-        setError(inserted.error);
-        log.error('catalog', 'try-on failed', inserted.error);
-        return;
-      }
-      router.push(studioHref(inserted.value.id));
-    } finally {
-      inFlight.current = false;
-    }
-  }, []);
+    },
+    [],
+  );
 
   const renderCard = useCallback(
     (item: StoreItem) => {
-      const isCopied = item.id === copiedId;
+      const isAdded = addedIds.has(item.id);
       return (
         <View style={styles.thumb}>
           <Image
@@ -126,7 +120,7 @@ export default function CatalogSection() {
             <TouchableOpacity
               style={[styles.btn, styles.btnPrimary]}
               activeOpacity={0.8}
-              onPress={() => tryOn(item)}
+              onPress={() => copyToWardrobe(item, 'try-on')}
             >
               <Text style={styles.btnPrimaryText}>{t('common.tryOn')}</Text>
             </TouchableOpacity>
@@ -134,21 +128,21 @@ export default function CatalogSection() {
               style={[
                 styles.btn,
                 styles.btnSecondary,
-                isCopied && styles.btnDone,
+                isAdded && styles.btnDone,
               ]}
               activeOpacity={0.8}
-              disabled={isCopied}
-              onPress={() => addToWardrobe(item)}
+              disabled={isAdded}
+              onPress={() => copyToWardrobe(item, 'add')}
             >
               <Text style={styles.btnSecondaryText}>
-                {isCopied ? t('catalog.added') : t('catalog.add')}
+                {isAdded ? t('catalog.added') : t('catalog.add')}
               </Text>
             </TouchableOpacity>
           </View>
         </View>
       );
     },
-    [addToWardrobe, tryOn, copiedId, t],
+    [copyToWardrobe, addedIds, t],
   );
 
   return (
