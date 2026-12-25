@@ -73,8 +73,9 @@ npx eslint . --max-warnings 0
 
 ## 6. Catalog (M1-4)
 
-`npm run fetch:catalog` re-generates category placeholder PNGs from
-`scripts/gen-placeholders.mjs`. `assets/store.json` is the source of truth;
+`npm run gen-placeholders` re-generates the studio demo PNGs
+(`assets/sample/body.png` and `assets/sample/garment.png`) via
+`scripts/gen-placeholders.mjs`; it does not fetch the catalog. `assets/store.json` is the source of truth for the catalog;
 ingestion into SQLite happens at boot and is idempotent under `catalog_ingested`
 flag (see `src/catalog/ingest.ts`).
 
