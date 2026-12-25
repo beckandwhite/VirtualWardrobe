@@ -4,14 +4,15 @@ This guide explains how the app is meant to work in its current development stat
 
 ## Onboarding
 
-On first launch, the app asks for camera permission as part of onboarding. After permission is granted, the user enters the wardrobe flow.
+On first launch, the app opens the Welcome tab. It does not request camera permission during Welcome.
 
 The onboarding screen includes:
 
 - a welcome message
-- camera permission request
 - language switching
 - a button to continue into the app
+
+Continue opens the Me tab when no body photo is set, or Wardrobe when a photo is already set. On Me, choose a body photo from your library, then open Wardrobe using the tab bar. Returning users enter Me or Wardrobe according to whether a body photo is set; Welcome remains available as a reference tab without the first-run Continue button.
 
 ## Wardrobe screen
 
@@ -34,7 +35,7 @@ If the wardrobe is empty, the app prompts the user to add their first item.
 From the add-item flow, the user can:
 
 - choose a photo from the device library
-- take a new photo with the camera
+- take a new photo with the camera on iOS/Android (permission is requested when using the camera)
 - provide an optional category hint for the item
 
 The inserted record is stored locally and then shows up in the wardrobe view.
@@ -72,9 +73,9 @@ The app also includes supporting areas for:
 A good first test flow is:
 
 1. Open the app
-2. Complete onboarding
-3. Add a garment image
-4. Open the wardrobe
+2. Read Welcome and tap Continue
+3. On Me, choose a body photo if none is set, then open Wardrobe
+4. Add a garment image and confirm the image review
 5. Tap Try on on a garment
 6. Use the studio to position it
 7. Save the result
