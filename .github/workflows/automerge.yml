@@ -62,9 +62,13 @@ jobs:
             [[ "$(jq -r '.status // ""' <<<"$latest_ci")" == "completed" ]] || continue
             [[ "$(jq -r '.conclusion // ""' <<<"$latest_ci")" == "success" ]] || continue
 
+            # Bind the merge to the exact revision whose CI passed above (#291):
+            # --match-head-commit makes the server reject the merge (both the
+            # auto-merge and the direct fallback) if the PR head has moved on
+            # since the successful-CI lookup. Fail closed: set -e aborts.
             if [[ "$(gh api "repos/${GH_REPO}" --jq .allow_auto_merge)" == "true" ]]; then
-              gh pr merge "$pr_number" --auto --squash --delete-branch
+              gh pr merge "$pr_number" --auto --squash --delete-branch --match-head-commit "$head_sha"
             else
-              gh pr merge "$pr_number" --squash --delete-branch
+              gh pr merge "$pr_number" --squash --delete-branch --match-head-commit "$head_sha"
             fi
           done <<<"$pr_numbers"

@@ -1,0 +1,13 @@
+# actionlint configuration — see
+# https://github.com/rhysd/actionlint/blob/v1.7.12/docs/config.md
+#
+# `ubuntu-26.04` is a valid GitHub-hosted runner label (every job in ci.yml
+# runs on it), but actionlint's built-in label database does not list it yet,
+# so it is reported as an unknown custom runner label on main as well (#291
+# audit). Declaring it here keeps
+#   actionlint .github/workflows/automerge.yml .github/workflows/ci.yml
+# exit 0 for the #291 verification without weakening any other check: every
+# other rule (expressions, shellcheck on run blocks, action pins) still runs.
+self-hosted-runner:
+  labels:
+    - ubuntu-26.04
