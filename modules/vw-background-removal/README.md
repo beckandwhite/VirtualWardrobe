@@ -6,7 +6,9 @@ transparent PNG cut-out of the foreground subject, fully offline.
 ## Requirements
 
 - **Custom dev build required** — this module contains native Swift/Kotlin code and
-  **cannot run in Expo Go**. It is blocked on enabling prebuild / a dev client (#75).
+  **cannot run in Expo Go**. Prebuild/dev-client support is implemented (#75);
+  follow the [custom dev build setup](../../docs/dev-setup.md#11-custom-dev-build-m5-4)
+  and rebuild the native binary to link this module.
 - **iOS 17+** — uses Vision `VNGenerateForegroundInstanceMaskRequest`. Older iOS
   versions degrade (no-op).
 - **Android API 24+** — uses ML Kit Subject Segmentation
