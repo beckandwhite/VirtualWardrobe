@@ -33,8 +33,9 @@ Expo + TypeScript + Expo Router · Reanimated ·
 ## Toolchain notes
 - Run the Expo toolchain on **Node 22 LTS** (`nvm use 22`) — the machine default (Node 26)
    is too new for the Expo CLI. See ADR-010.
-- `gh` here is authed to `github.tools.sap`; the project targets the **personal**
-   `github.com` (ADR-009). Add that auth via `Plans/04-gh-setup.md`.
+- GitHub commands target **github.com** and `beckandwhite/VirtualWardrobe`, not a
+   corporate GitHub host. Check `gh auth status --hostname github.com`; see
+   [`Plans/04-gh-setup.md`](Plans/04-gh-setup.md) if you need to authenticate (ADR-009).
 
 ## Documentation
 - [`docs/quickstart.md`](docs/quickstart.md) — install, start, and first-run steps.
