@@ -16,8 +16,12 @@ transparent PNG cut-out of the foreground subject, fully offline.
 
 ## JS API
 
+For a caller under `src/capture/` (as in the native capture adapter), use the
+relative import below. This local module is not installed as a package named
+`modules/vw-background-removal`; adjust the relative path for other caller locations.
+
 ```ts
-import { removeBackgroundAsync, isAvailable } from 'modules/vw-background-removal';
+import { removeBackgroundAsync, isAvailable } from '../../modules/vw-background-removal';
 
 const { uri, removed } = await removeBackgroundAsync(inputUri);
 // removed === true  -> `uri` is a new transparent PNG in the cache dir
