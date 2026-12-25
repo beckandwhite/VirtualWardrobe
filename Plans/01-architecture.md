@@ -49,19 +49,28 @@
 
 ```
 Item        { id, type: 'top'|'bottom'|'dress'|'outerwear'|'shoes'|'other',
-              category, color, tags[], thumbnailPath, fullPath, createdAt }
-BodyPhoto   { id, path, pose?: Keypoint[], createdAt }
-TryOn       { id, bodyPhotoId, itemId, transform: {x,y,scale,rotation,opacity},
-              outputPath, createdAt }
-StoreItem   { id, source: 'catalog', name, category, color, imagePaths[], specs?, createdAt }
+              name, color, tags: string[], thumbnailPath: string | null,
+              imagePath, createdAt }
+BodyPhoto   { id, path, createdAt }
+TryOn       { id, bodyPhotoId, itemId, transform: string,
+              outputPath: string | null, createdAt }
+StoreItem   { id, source: 'catalog', name, category, color,
+              imagePaths: string[], specs: string | null, createdAt }
 Keypoint    { name: string, x: number, y: number, score?: number }  // normalized 0..1
 ```
+
+The persisted/domain interfaces are defined in `src/store/db.ts`. `TryOn.transform`
+is JSON text encoding `{x,y,scale,rotation,opacity}`, not an object on the row.
+Schema v2 stores item tags and catalog image paths as JSON arrays in TEXT columns.
+The repository (`src/store/repo.ts`) exposes `Promise<Result<T>>`: callers inspect
+`ok` and handle `value` or `error` rather than expecting SQLite failures to throw.
 
 Transform math (auto-box from pose) is pure → unit-tested in `tests/`.
 
 ## 4. Pose flow
 1. User picks a body photo (or captures).
-2. `PoseProvider.estimate(bodyPhoto)` → keypoints (web) or `null` (native manual fallback).
+2. `safeEstimate(provider, bodyPhoto)` → keypoints (web) or `[]` (native manual
+   fallback or failed estimation); the provider interface returns `Promise<Keypoint[]>`.
 3. If keypoints: `computeGarmentBox(keypoints, garmentType)` → initial transform.
 4. Manual layer always available to override/adjust.
 5. `exportTryOn(composition)` → composite JPEG on web, garment-only JPEG on native.
