@@ -443,17 +443,19 @@ async function main() {
 
         // 4. A meaningful interaction / state transition (AC "not only direct URL
         //    loads"): tap Save & share and prove the save notice appears. On web the
-        //    composite is exported and offered as a download, so the success notice is
-        //    "Look saved — downloaded image."; an error notice ("Export failed" /
-        //    "Share failed") makes the interaction fail with that detail.
+        //    composite is exported and offered as a download. The success notice is
+        //    "Look saved — downloaded image." — or, #302, when the garment image could
+        //    not be loaded (e.g. the catalog garment 404s), the honest "Saved without
+        //    the garment…" info notice instead. Either proves the save happened; an
+        //    error notice ("Export failed" / "Share failed") fails the interaction.
         let interaction = makeAssertion('save-share', false, 'not attempted');
         try {
             const saveBtn = page.getByText('Save & share', { exact: false }).first();
             await saveBtn.waitFor({ timeout: 20000 });
             await saveBtn.click();
             try {
-                await page.getByText('Look saved', { exact: false }).first().waitFor({ timeout: 30000 });
-                interaction = makeAssertion('save-share', true, 'save notice "Look saved…" shown after tap');
+                await page.getByText(/Look saved|Saved without the garment/).first().waitFor({ timeout: 30000 });
+                interaction = makeAssertion('save-share', true, 'save notice shown after tap');
             } catch (e) {
                 const errNotice = await page
                     .getByText(/Export failed|Share failed/i)

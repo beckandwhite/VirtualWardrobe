@@ -55,22 +55,38 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
         // translate / rotate / centred-square math comes from placeGarment
         // (shared with the unit tests); opacity is clamped and applied here,
         // inside its own save/restore so it cannot leak into later draws.
+        // #302: when a real garment URI is supplied but its image cannot be
+        // drawn (load failure OR unusable dimensions), degrade to the body-only
+        // composite AND record garmentSkipped so the studio can tell the user —
+        // the fallback itself is unchanged, just no longer silent.
         const gUri = resolveGarmentUri(input.garmentSource);
+        let garmentSkipped = false;
         if (gUri) {
             try {
                 const img = await loadImage(gUri);
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, Math.min(1, input.transform.opacity));
-                placeGarment(ctx, input.transform, w, h, (x, y, side) => {
-                    ctx.drawImage(img, x, y, side, side);
-                });
-                ctx.restore();
+                if (img.width <= 0 || img.height <= 0) {
+                    // Loaded, but with no usable pixel dimensions — nothing to draw.
+                    garmentSkipped = true;
+                    log.warn('export', 'garment image has unusable dimensions, exporting body-only');
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, Math.min(1, input.transform.opacity));
+                    placeGarment(ctx, input.transform, w, h, (x, y, side) => {
+                        ctx.drawImage(img, x, y, side, side);
+                    });
+                    ctx.restore();
+                }
             } catch (e) {
+              garmentSkipped = true;
               log.warn('export', 'garment image failed to load, exporting body-only', e);
             }
         }
 
-        return { kind: 'composite', outputPath: canvas.toDataURL('image/jpeg', 0.9) };
+        return {
+            kind: 'composite',
+            outputPath: canvas.toDataURL('image/jpeg', 0.9),
+            ...(garmentSkipped ? { garmentSkipped: true } : {}),
+        };
     } catch (e) {
         return { kind: 'composite', outputPath: '', error: String(e) };
     }

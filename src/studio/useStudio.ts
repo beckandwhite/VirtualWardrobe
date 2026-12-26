@@ -303,7 +303,7 @@ export function useStudio(params: StudioRouteParams) {
     ],
   }));
 
-  const onSave = useCallback(async (): Promise<TryOn | null> => {
+  const onSave = useCallback(async (): Promise<{ look: TryOn; garmentSkipped: boolean } | null> => {
     if (!garment) return null;
     setSaving(true);
     try {
@@ -323,12 +323,19 @@ export function useStudio(params: StudioRouteParams) {
   }, [garment, bodyPath, transform, dims.w, dims.h]);
 
   const onShare = useCallback(async () => {
-    const row = await onSave();
-    if (!row) return;
-    const result: ShareResult = await shareLook(row);
-    const nextNotice = noticeForShare(result);
+    const saved = await onSave();
+    if (!saved) return;
+    const result: ShareResult = await shareLook(saved.look);
+    // #302: when the garment layer was skipped, surface an informational notice
+    // instead of the plain "Look saved" copy — the look IS saved, just without
+    // the garment (its image could not be loaded). i18n key so every locale gets
+    // the honest copy; Save itself stays enabled and the persisted look is
+    // unchanged.
+    const nextNotice = saved.garmentSkipped
+      ? { kind: 'info' as const, text: t('studio.notice.garmentSkipped') }
+      : noticeForShare(result);
     setNotice(nextNotice);
-  }, [onSave]);
+  }, [onSave, t]);
 
   const onResetTransform = useCallback(() => {
     applyTransform(

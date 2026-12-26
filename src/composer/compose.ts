@@ -18,6 +18,13 @@ export interface ExportOutput {
     outputPath: string;
     kind: 'composite' | 'garment';
     error?: string;
+    // #302: non-fatal degradation signal. True when the garment layer was NOT
+    // drawn even though a real garment URI was supplied (the image failed to
+    // load or loaded with unusable dimensions), so the composite is body-only.
+    // Never set for the catalog://placeholder / null-URI case — there the
+    // absence of a garment is expected, not a failure. The studio surfaces this
+    // as an informational notice after saving; it must NOT block Save.
+    garmentSkipped?: boolean;
 }
 
 const CATALOG_PREFIX = 'catalog://';

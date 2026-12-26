@@ -2,6 +2,8 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useStudio } from '@/studio/useStudio';
 import { r } from '@/store';
 import * as pose from '@/pose';
+import { persistLook, shareLook } from '@/composer/share';
+import { noticeForShare } from '@/composer/notice';
 
 jest.mock('@/store', () => ({
   r: {
@@ -195,5 +197,58 @@ describe('useStudio', () => {
     expect(result.current.overlay.skeletonVisible).toBe(false);
     expect(result.current.overlay.skeletonSegments).toEqual([]);
     expect(result.current.overlay.skeletonDots).toEqual([]);
+  });
+
+  // #302: the studio's save/share notice. When the export skipped the garment
+  // (its image could not be loaded), the look is still saved but the user is
+  // told — an info notice, not the plain "Look saved" copy and not an error.
+  it('surfaces an info notice naming the skipped garment when the save skipped it', async () => {
+    const { result } = await renderHook(() =>
+      useStudio({ id: '7', source: 'wardrobe' }),
+    );
+    await waitFor(() => expect(result.current.garment).toBeTruthy());
+
+    (persistLook as jest.Mock).mockResolvedValue({
+      look: { id: 1, outputPath: 'file:///o.jpg' },
+      garmentSkipped: true,
+    });
+    (shareLook as jest.Mock).mockResolvedValue({
+      kind: 'shared',
+      look: { id: 1, outputPath: 'file:///o.jpg' },
+      output: { kind: 'garment', outputPath: 'file:///o.jpg' },
+    });
+
+    await act(async () => {
+      await result.current.onShare();
+    });
+
+    // t() is mocked to echo the key, so the notice text is the i18n key.
+    expect(result.current.controls.notice).toEqual({
+      kind: 'info',
+      text: 'studio.notice.garmentSkipped',
+    });
+    // The garment-skip path does NOT go through noticeForShare.
+    expect(noticeForShare).not.toHaveBeenCalled();
+  });
+
+  it('keeps the normal share notice when the garment was NOT skipped', async () => {
+    const { result } = await renderHook(() =>
+      useStudio({ id: '7', source: 'wardrobe' }),
+    );
+    await waitFor(() => expect(result.current.garment).toBeTruthy());
+
+    (persistLook as jest.Mock).mockResolvedValue({
+      look: { id: 1, outputPath: 'file:///o.jpg' },
+      garmentSkipped: false,
+    });
+    (shareLook as jest.Mock).mockResolvedValue({ kind: 'shared' });
+    (noticeForShare as jest.Mock).mockReturnValue({ kind: 'info', text: 'Look saved.' });
+
+    await act(async () => {
+      await result.current.onShare();
+    });
+
+    expect(result.current.controls.notice).toEqual({ kind: 'info', text: 'Look saved.' });
+    expect(noticeForShare).toHaveBeenCalled();
   });
 });

@@ -150,6 +150,7 @@ describe('exportTryOn — web composite', () => {
 
         expect(out.kind).toBe('composite');
         expect(out.error).toBeUndefined();
+        expect(out.garmentSkipped).toBeUndefined();
         expect(out.outputPath).toMatch(/^data:image\/jpeg/);
 
         const draws = canvasCalls.filter((c) => c.type === 'drawImage');
@@ -167,6 +168,7 @@ describe('exportTryOn — web composite', () => {
 
         expect(out.error).toBeUndefined();
         expect(out.kind).toBe('composite');
+        expect(out.garmentSkipped).toBeUndefined();
         expect(canvasCalls).toContainEqual({ type: 'fillStyle', args: ['#f0f0f0'] });
         expect(canvasCalls).toContainEqual({ type: 'fillRect', args: [0, 0, W, H] });
         // Placeholder garment source resolves to null, so no garment layer is drawn.
@@ -194,6 +196,7 @@ describe('exportTryOn — web composite', () => {
 
         expect(out.error).toBeUndefined();
         expect(out.kind).toBe('composite');
+        expect(out.garmentSkipped).toBe(true);
         expect(warnSpy).toHaveBeenCalledWith(
             'export',
             'garment image failed to load, exporting body-only',
@@ -202,6 +205,35 @@ describe('exportTryOn — web composite', () => {
         // Only the body drawImage ran; the garment transform was never applied.
         expect(canvasCalls.filter((c) => c.type === 'drawImage')).toHaveLength(1);
         expect(canvasCalls.find((c) => c.type === 'translate')).toBeUndefined();
+    });
+
+    it('marks garmentSkipped when the garment image loads with zero dimensions', async () => {
+        imageLoad = (src) =>
+            src === BODY ? { ok: true, width: 360, height: 240 } : { ok: true, width: 0, height: 0 };
+        const out = await exportTryOn({ bodyUri: BODY, garmentSource: GARMENT, transform: TRANSFORM });
+
+        expect(out.error).toBeUndefined();
+        expect(out.kind).toBe('composite');
+        // #302: a real URI that loaded but has no usable pixels is a skip, not a
+        // silent body-only export.
+        expect(out.garmentSkipped).toBe(true);
+        expect(warnSpy).toHaveBeenCalledWith(
+            'export',
+            'garment image has unusable dimensions, exporting body-only',
+        );
+        // The garment was never drawn: only the body drawImage ran.
+        expect(canvasCalls.filter((c) => c.type === 'drawImage')).toHaveLength(1);
+        expect(canvasCalls.find((c) => c.type === 'translate')).toBeUndefined();
+    });
+
+    it('does not mark garmentSkipped for a null garment source', async () => {
+        const out = await exportTryOn({ bodyUri: BODY, garmentSource: null, transform: TRANSFORM });
+
+        expect(out.error).toBeUndefined();
+        expect(out.kind).toBe('composite');
+        // #302: a null source is the expected "no garment" case, never a skip.
+        expect(out.garmentSkipped).toBeUndefined();
+        expect(canvasCalls.filter((c) => c.type === 'drawImage')).toHaveLength(1);
     });
 
     it('returns an error output when the canvas has no 2d context', async () => {
