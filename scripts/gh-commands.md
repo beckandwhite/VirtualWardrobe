@@ -1,6 +1,6 @@
 # Manual GitHub commands
 
-Use these instead of `scripts/gh-bootstrap.mjs` if you prefer to do it by hand.
+Use these commands for manual setup. Skip creation steps for resources that already exist.
 **First:** `gh auth login -h github.com` with token scopes `repo, project, public_repo`.
 
 ## Repo
@@ -12,13 +12,10 @@ gh repo create VirtualWardrobe --private \
 
 ## Milestones
 ```bash
-gh milestone create "M0 Foundations"
-gh milestone create "M1 Wardrobe"
-gh milestone create "M2 Try-On"
-gh milestone create "M3 Native+Polish"
-gh milestone create "M4 QA"
-gh milestone create "M5 Devops"
-gh milestone create "M6 Language & i18n"
+for title in "M0 Foundations" "M1 Wardrobe" "M2 Try-On" "M3 Native+Polish" \
+  "M4 QA" "M5 Devops" "M6 Language & i18n"; do
+  gh api repos/beckandwhite/VirtualWardrobe/milestones --method POST -f title="$title"
+done
 ```
 
 ## Labels
@@ -31,16 +28,28 @@ done
 ## Issues
 Issue bodies are authored directly in GitHub. Create or edit them with `gh issue create` / `gh issue edit`; local issue-body files are intentionally not maintained.
 ```bash
-gh issue create --title "M0-1 · Initialize Expo + TS strict + Expo Router + lint/format" \
-  --body-file Plans/issues/M0-1.md \
-  --milestone "M0 Foundations" --labels "feat,M0"
+gh issue create --repo beckandwhite/VirtualWardrobe \
+  --title "M0-1 · Initialize Expo + TS strict + Expo Router + lint/format" \
+  --body "Describe the scope, acceptance criteria, affected files, and verification here." \
+  --milestone "M0 Foundations" --label "feat,M0"
 # ...repeat for M0-2, M0-3, M0-4, M1-1..1-4, M2-1..2-4, M3-1..3-4
 ```
 
 ## Board (GitHub Projects v2)
 ```bash
-gh project init --owner <handle> --title VirtualWardrobe --body "VirtualWardrobe backlog"
-# add a Status field with the 5 columns, then:
-gh project item add <project-id> --url https://github.com/<handle>/VirtualWardrobe/issues/1
+gh project create --owner beckandwhite --title VirtualWardrobe
+# Use the project NUMBER returned by creation (the existing project is 1):
+gh project item-add 1 --owner beckandwhite \
+  --url https://github.com/beckandwhite/VirtualWardrobe/issues/1
 ```
-Then move `M0-1`'s card into the "In Progress" column on the board.
+Inspect the live fields before moving cards:
+
+```bash
+gh project field-list 1 --owner beckandwhite --format json
+gh project item-list 1 --owner beckandwhite --limit 200 --format json
+```
+
+Use `gh project item-edit` with the item ID, project ID, field ID, and option ID;
+see `AGENTS.md` for the operational status workflow. Project numbers and GraphQL
+IDs are not interchangeable. These creation examples are not a request to
+recreate existing milestones, issues, or the project.

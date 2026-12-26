@@ -1,7 +1,7 @@
 # Continuous integration
 
 The hosted CI workflow is [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
-It runs on pushes and pull requests targeting `main` with Ubuntu 24.04 and
+It runs on pushes and pull requests targeting `main` with Ubuntu 26.04 and
 Node.js 22.x.
 
 ## Checks
@@ -11,8 +11,14 @@ The `Quality and dependency security` job installs with `npm ci`, then runs:
 ```text
 npm run typecheck
 npm run lint
-npm audit --audit-level=high
 ```
+
+It also exports the iOS JavaScript bundle to check that TensorFlow is excluded,
+then runs a triaged dependency-security gate using `npm audit --json`. The gate
+resolves root advisory IDs and rejects untriaged high/critical advisories;
+accepted IDs and dated rationales live in `package.json` → `auditIgnore`.
+See [npm-audit-triage.md](npm-audit-triage.md). A raw `npm audit --audit-level=high`
+is not equivalent: it also reports explicitly accepted advisories.
 
 The `Jest tests and coverage` job performs a clean install and runs Jest with
 coverage in-band. It publishes `jest-results-and-coverage`, containing the
@@ -20,6 +26,11 @@ machine-readable Jest JSON result and the `coverage/` directory. The job also
 writes a short pass/fail summary to the Actions run summary. Test failures
 remain job failures; artifact upload is configured to run after failures so
 diagnostics are still available.
+
+The `Web smoke (Playwright)` job runs `npm run e2e:web:check`, installs Chromium,
+and runs `npm run e2e:web` on the model-absent manual-fallback path. It uploads
+the Markdown/JSON reports and screenshots as `web-smoke`, including after
+failures. Both test artifact sets have a 14-day retention period.
 
 `CodeQL` scans JavaScript/TypeScript on pushes and pull requests. `Dependency
 review` runs only for pull requests and blocks newly introduced high or
@@ -33,6 +44,7 @@ After the first successful run, configure branch protection or a ruleset for
 
 - `Quality and dependency security`
 - `Jest tests and coverage`
+- `Web smoke (Playwright)`
 - `CodeQL`
 - `Dependency review` for pull requests, if enabled for the repository plan
 
@@ -41,14 +53,27 @@ workflow run and choose **Re-run failed jobs**. To inspect diagnostics, open
 the run summary first, then download `jest-results-and-coverage` from the
 Artifacts section.
 
+## Autonomous PR auto-merge
+
+[`.github/workflows/automerge.yml`](../.github/workflows/automerge.yml) handles
+non-draft PRs labeled `autonomous-pr`, Dependabot PRs, and Renovate PRs labeled
+`automerge`. It waits for the latest pull-request **CI workflow run for the
+current head SHA** to complete successfully, not just the quality and Jest jobs.
+It then enables GitHub native squash auto-merge when available, or performs the
+workflow's squash-merge fallback when the repository does not expose auto-merge.
+GitHub merge requirements still apply; workers must not merge their own PRs.
+
 ## Failure diagnosis
 
 - Install or setup failure: inspect the `Set up Node.js` or `Install dependencies`
   step; this is CI infrastructure rather than a product test failure.
-- Typecheck, lint, or audit failure: reproduce the named command locally with
-  Node.js 22.x and a clean `npm ci` install.
+- Typecheck or lint failure: reproduce the named command locally with Node.js
+  22.x and a clean `npm ci` install. For an audit failure, inspect the triaged
+  gate output and `auditIgnore`; use `npm audit --json` to inspect advisories.
 - Jest failure: open the test step log, then download the artifact for the
   JSON result and coverage details.
+- Web smoke failure: inspect the browser step log and the `web-smoke` reports
+  and screenshots; reproduce with `npm run e2e:web` after installing Chromium.
 - CodeQL or dependency review failure: inspect the action's security finding;
   dependency review is limited to changes introduced by the pull request.
 
@@ -92,7 +117,7 @@ Python-specific security tools (`bandit`, `pip-audit`, `pip-licenses`, `safety`)
 
 ### CI vs Local Auditing
 
-While CI runs CodeQL, dependency review, and `npm audit --audit-level=high`, these checks:
+While CI runs CodeQL, dependency review, and the triaged `npm audit --json` gate, these checks:
 - Do not scan git history for committed secrets (gitleaks gap)
 - Do not run local SAST patterns on all code (semgrep gap)
 

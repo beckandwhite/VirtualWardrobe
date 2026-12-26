@@ -30,35 +30,17 @@ import {
   type ShareResult,
 } from '@/composer/share';
 import { EXPORT_ERROR_NOTICE, noticeForShare } from '@/composer/notice';
+import { containFit, isUsableSize, outputSize, type Size } from '@/composer/geometry';
 import { useI18n } from '@/i18n/useI18n';
 import { resolveBodySource } from '@/studio/bodySource';
+import { projectSkeleton } from '@/studio/skeleton';
+import { resolveGarmentSize } from '@/studio/garmentSize';
 import { parseItemId } from '@/navigation/routes';
 import sampleBody from '../../assets/sample/body.png';
 import sampleGarment from '../../assets/sample/garment.png';
 import { log } from '@/log';
 
 const CATALOG_PLACEHOLDER = 'catalog://placeholder';
-
-const SKELETON_KEYS = [
-  [5, 11],
-  [11, 12],
-  [12, 23],
-  [12, 14],
-  [14, 16],
-  [23, 25],
-  [25, 27],
-  [6, 12],
-  [6, 11],
-  [5, 6],
-  [5, 7],
-  [7, 9],
-  [7, 5],
-  [6, 8],
-  [8, 10],
-  [1, 2],
-  [1, 3],
-  [2, 4],
-] as const;
 
 export interface StudioRouteParams {
   id?: string | string[];
@@ -71,34 +53,6 @@ export interface StudioGarment {
   name: string;
   imagePath: string;
   inWardrobe: boolean;
-}
-
-interface SkeletonSegment {
-  key: string;
-  left: number;
-  top: number;
-  width: number;
-  angle: number;
-}
-
-interface SkeletonDot {
-  key: string;
-  left: number;
-  top: number;
-}
-
-function lineBetween(
-  a: Pick<Keypoint, 'x' | 'y'>,
-  b: Pick<Keypoint, 'x' | 'y'>,
-): Omit<SkeletonSegment, 'key'> {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  return {
-    left: Math.min(a.x, b.x),
-    top: Math.min(a.y, b.y),
-    width: Math.hypot(dx, dy),
-    angle: Math.atan2(dy, dx),
-  };
 }
 
 function toGarment(item: Item): StudioGarment {
@@ -121,22 +75,9 @@ function toCatalogGarment(item: StoreItem): StudioGarment {
   };
 }
 
-function placeholderGarment(): StudioGarment {
-  return {
-    id: 0,
-    type: 'top',
-    name: 'Sample garment',
-    imagePath: CATALOG_PLACEHOLDER,
-    inWardrobe: false,
-  };
-}
-
-function resolveGarmentSource(
-  garment: StudioGarment,
-): ImageSourcePropType {
-  return garment.imagePath &&
-    !garment.imagePath.startsWith(CATALOG_PLACEHOLDER)
-    ? { uri: garment.imagePath }
+function resolveGarmentSource(imagePath: string): ImageSourcePropType {
+  return imagePath && !imagePath.startsWith(CATALOG_PLACEHOLDER)
+    ? { uri: imagePath }
     : sampleGarment;
 }
 
@@ -159,6 +100,12 @@ export function useStudio(params: StudioRouteParams) {
   const [saving, setSaving] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [dims, setDims] = useState({ w: 0, h: 0 });
+  // Intrinsic garment size, tagged with the source it was measured for so a
+  // changed garment invalidates the old size immediately (no stale geometry).
+  const [measured, setMeasured] = useState<{
+    source: ImageSourcePropType;
+    size: Size | null;
+  } | null>(null);
   const [manualBanner, setManualBanner] = useState({
     open: true,
     dismissed: false,
@@ -189,6 +136,37 @@ export function useStudio(params: StudioRouteParams) {
       alive = false;
     };
   }, []);
+
+  const imagePath = garment?.imagePath ?? CATALOG_PLACEHOLDER;
+  const garmentSource = useMemo(
+    () => resolveGarmentSource(imagePath),
+    [imagePath],
+  );
+  // `settled` = the measurement for the CURRENT source has finished (size may
+  // still be null when the image is missing/unreadable); a stale or in-flight
+  // measurement is not settled, so old geometry is never reused.
+  const settled = measured !== null && measured.source === garmentSource;
+  const garmentSize = settled ? measured.size : null;
+
+  useEffect(() => {
+    let alive = true;
+    resolveGarmentSize(garmentSource)
+      .then((size) => {
+        if (alive) {
+          setMeasured({
+            source: garmentSource,
+            size: isUsableSize(size) ? size : null,
+          });
+        }
+      })
+      .catch((error) => {
+        log.error('studio', 'garment size resolve failed', error);
+        if (alive) setMeasured({ source: garmentSource, size: null });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [garmentSource]);
 
   const sx = useSharedValue(IDENTITY_TRANSFORM.x);
   const sy = useSharedValue(IDENTITY_TRANSFORM.y);
@@ -336,12 +314,23 @@ export function useStudio(params: StudioRouteParams) {
   );
   /* eslint-enable react-hooks/refs */
 
+  // Static layer: the garment's centred contain-fit rectangle in the stage —
+  // the same containFit the web exporter uses. Zero-sized (invisible) until both
+  // the stage and the garment's intrinsic size are known, so no NaN styles.
+  const garmentLayer = useMemo(() => {
+    const fit = containFit(garmentSize, { w: dims.w, h: dims.h });
+    return {
+      position: 'absolute' as const,
+      left: fit?.x ?? 0,
+      top: fit?.y ?? 0,
+      width: fit?.w ?? 0,
+      height: fit?.h ?? 0,
+    };
+  }, [garmentSize, dims.w, dims.h]);
+
+  // Animated part: opacity + translate / scale / rotate about the layer centre,
+  // which is the stage centre, so scale and rotation apply exactly once.
   const garmentStyle = useAnimatedStyle(() => ({
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: size.value.w,
-    height: size.value.h,
     opacity: opacity.value,
     transform: [
       { translateX: (sx.value - 0.5) * size.value.w },
@@ -351,15 +340,22 @@ export function useStudio(params: StudioRouteParams) {
     ],
   }));
 
-  const onSave = useCallback(async (): Promise<TryOn | null> => {
-    if (!garment) return null;
+  // Saving waits for the garment's measurement to settle. A settled-but-unusable
+  // size means the garment image itself is missing/unreadable: the preview layer
+  // stays hidden (no NaN styles) and the exporter applies its existing body-only
+  // fallback for an image that fails to load — it never places a garment of
+  // unknown size.
+  const canSave = garment !== null && settled;
+
+  const onSave = useCallback(async (): Promise<{ look: TryOn; garmentSkipped: boolean } | null> => {
+    if (!garment || !settled) return null;
     setSaving(true);
     try {
       return await persistLook({
         garment,
         bodyPath: bodyPath ?? 'sample://body',
         transform,
-        dims: { w: Math.max(dims.w, 720), h: Math.max(dims.h, 960) },
+        dims: outputSize(dims),
       });
     } catch (error) {
       log.error('studio', 'export/save failed', error);
@@ -368,15 +364,22 @@ export function useStudio(params: StudioRouteParams) {
     } finally {
       setSaving(false);
     }
-  }, [garment, bodyPath, transform, dims.w, dims.h]);
+  }, [garment, settled, bodyPath, transform, dims]);
 
   const onShare = useCallback(async () => {
-    const row = await onSave();
-    if (!row) return;
-    const result: ShareResult = await shareLook(row);
-    const nextNotice = noticeForShare(result);
+    const saved = await onSave();
+    if (!saved) return;
+    const result: ShareResult = await shareLook(saved.look);
+    // #302: when the garment layer was skipped, surface an informational notice
+    // instead of the plain "Look saved" copy — the look IS saved, just without
+    // the garment (its image could not be loaded). i18n key so every locale gets
+    // the honest copy; Save itself stays enabled and the persisted look is
+    // unchanged.
+    const nextNotice = saved.garmentSkipped
+      ? { kind: 'info' as const, text: t('studio.notice.garmentSkipped') }
+      : noticeForShare(result);
     setNotice(nextNotice);
-  }, [onSave]);
+  }, [onSave, t]);
 
   const onResetTransform = useCallback(() => {
     applyTransform(
@@ -434,28 +437,16 @@ export function useStudio(params: StudioRouteParams) {
 
   const showSkeletonOverlay =
     showSkeleton && keypoints.length > 0 && garment !== null;
-  const skeletonSegments = useMemo<SkeletonSegment[]>(() => {
-    if (!showSkeletonOverlay) return [];
-    return SKELETON_KEYS.flatMap(([a, b], index) => {
-      const first = keypoints[a];
-      const second = keypoints[b];
-      return first && second
-        ? [{ key: `seg-${index}`, ...lineBetween(first, second) }]
-        : [];
-    });
-  }, [showSkeletonOverlay, keypoints]);
-  const skeletonDots = useMemo<SkeletonDot[]>(() => {
-    if (!showSkeletonOverlay) return [];
-    return keypoints.map((point, index) => ({
-      key: `kp-${index}`,
-      left: point.x * dims.w - 3,
-      top: point.y * dims.h - 3,
-    }));
-  }, [showSkeletonOverlay, keypoints, dims.w, dims.h]);
+  // The projector joins joints by name and emits stage-pixel geometry; the
+  // screen places those values directly (center-origin segment rotation).
+  const skeleton = useMemo(() => {
+    if (!showSkeletonOverlay) return { segments: [], dots: [] };
+    return projectSkeleton(keypoints, dims);
+  }, [showSkeletonOverlay, keypoints, dims]);
 
   return {
     garment,
-    garmentSource: resolveGarmentSource(garment ?? placeholderGarment()),
+    garmentSource,
     bodySource,
     transform,
     pose: {
@@ -469,6 +460,7 @@ export function useStudio(params: StudioRouteParams) {
     controls: {
       showSkeleton,
       saving,
+      canSave,
       notice,
       transform,
       sliders: [
@@ -502,11 +494,12 @@ export function useStudio(params: StudioRouteParams) {
       ],
     },
     overlay: {
+      garmentLayer,
       garmentStyle,
       panHandlers: panResponder.panHandlers,
       skeletonVisible: showSkeletonOverlay,
-      skeletonSegments,
-      skeletonDots,
+      skeletonSegments: skeleton.segments,
+      skeletonDots: skeleton.dots,
     },
     text: {
       manualBanner: t('studio.banner.manual'),

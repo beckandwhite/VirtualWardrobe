@@ -21,7 +21,7 @@ The repository already validates the pure math and data logic, but not the real 
 
 - [src/pose](../src/pose)
 - [src/composer](../src/composer)
-- [app/studio.tsx](../app/studio.tsx)
+- [app/(tabs)/studio.tsx](../app/(tabs)/studio.tsx)
 - [docs/dev-setup.md](dev-setup.md)
 - [M3-5](https://github.com/beckandwhite/VirtualWardrobe/issues/18)
 
@@ -99,7 +99,7 @@ This preserves fast feedback for local development while still covering the real
 
 ### Target files
 
-- [app/studio.tsx](../app/studio.tsx)
+- [app/(tabs)/studio.tsx](../app/(tabs)/studio.tsx)
 - [scripts/pose-smoke.mjs](../scripts/pose-smoke.mjs)
 - [scripts/pose-smoke-path.mjs](../scripts/pose-smoke-path.mjs)
 - [docs/dev-setup.md](dev-setup.md)
@@ -174,4 +174,4 @@ The pose + browser QA work is complete when:
 - [M4-4](https://github.com/beckandwhite/VirtualWardrobe/issues/31)
 - [M3-5](https://github.com/beckandwhite/VirtualWardrobe/issues/18)
 - [src/pose](../src/pose)
-- [app/studio.tsx](../app/studio.tsx)
+- [app/(tabs)/studio.tsx](../app/(tabs)/studio.tsx)

@@ -18,6 +18,8 @@
 //   npm run fetch:imgly                # onnxruntime glue + smallest model (isnet_quint8)
 //   npm run fetch:imgly -- --model=isnet_fp16
 //   npm run fetch:imgly -- --model=isnet
+// --model also accepts the fully-qualified manifest keys (/models/<variant>) as a
+// backward-compatible alias for the bare names above.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,10 +45,19 @@ const ALWAYS = [
     '/onnxruntime-web/ort-wasm-simd-threaded.jsep.mjs',
 ];
 const MODELS = ['/models/isnet_quint8', '/models/isnet_fp16', '/models/isnet'];
+// --model accepts the bare variant name (isnet_quint8 | isnet_fp16 | isnet) or the
+// fully-qualified manifest key (/models/<variant>, kept as a backward-compatible
+// alias). Normalize to the manifest key once, then validate against the three-key
+// allowlist: validation stays ahead of any filesystem/network work, and no
+// path-like or arbitrary value can reach the fetch/manifest stage (#290).
 const modelFlag = process.argv.find((a) => a.startsWith('--model='));
-const model = modelFlag ? modelFlag.slice('--model='.length) : '/models/isnet_quint8';
+const rawModel = modelFlag ? modelFlag.slice('--model='.length) : 'isnet_quint8';
+const model = `/models/${rawModel.startsWith('/models/') ? rawModel.slice('/models/'.length) : rawModel}`;
 if (!MODELS.includes(model)) {
-    console.error(`[fetch:imgly] unknown --model ${model}; choose one of: ${MODELS.join(', ')}`);
+    console.error(
+        `[fetch:imgly] unknown --model ${rawModel}; choose one of: ` +
+            `${MODELS.map((k) => k.slice('/models/'.length)).join(', ')} (or their manifest keys)`,
+    );
     process.exit(2);
 }
 

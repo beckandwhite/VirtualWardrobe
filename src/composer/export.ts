@@ -1,13 +1,14 @@
 import { Platform } from 'react-native';
 import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { placeGarment, resolveGarmentUri, type ExportInput, type ExportOutput } from './compose';
+import { outputSize, type Size } from './geometry';
 import { log } from '@/log';
 
 // Platform export. Web composites body+garment via canvas drawImage; native
 // degrades to the garment image itself (expo-image-manipulator in SDK 57 has no
-// two-image compose action — see decision D21.3). The garment transform math
-// (translate / rotate / centred square) is shared with the unit tests through
-// `placeGarment` in compose.ts, so renderer and tests cannot drift.
+// two-image compose action — see decision D21.3). The garment placement
+// (contain-fit, scale, rotate) comes from the shared geometry module through
+// `placeGarment` in compose.ts — the same contain-fit the studio preview uses.
 
 // Load a DOM Image from a URI. Rejects on failure; callers degrade gracefully.
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -52,25 +53,44 @@ async function compositeOnWeb(input: ExportInput, w: number, h: number): Promise
 
         // Garment layer: apply the normalized 0..1 Transform (translate, rotate,
         // scale, opacity) exactly as the studio overlay does on screen. The
-        // translate / rotate / centred-square math comes from placeGarment
-        // (shared with the unit tests); opacity is clamped and applied here,
-        // inside its own save/restore so it cannot leak into later draws.
+        // garment keeps its intrinsic aspect ratio: placeGarment contain-fits the
+        // loaded image into the canvas (shared geometry), then translates, rotates
+        // and scales once. Opacity is clamped and applied here, inside its own
+        // save/restore so it cannot leak into later draws. An image that loads
+        // with unusable dimensions or cannot be placed is treated like a failed
+        // load (body-only) and reports the non-fatal garmentSkipped flag.
         const gUri = resolveGarmentUri(input.garmentSource);
+        let garmentSkipped = false;
         if (gUri) {
             try {
                 const img = await loadImage(gUri);
-                ctx.save();
-                ctx.globalAlpha = Math.max(0, Math.min(1, input.transform.opacity));
-                placeGarment(ctx, input.transform, w, h, (x, y, side) => {
-                    ctx.drawImage(img, x, y, side, side);
-                });
-                ctx.restore();
+                if (img.width <= 0 || img.height <= 0) {
+                    garmentSkipped = true;
+                    log.warn('export', 'garment image has unusable dimensions, exporting body-only');
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, Math.min(1, input.transform.opacity));
+                    const placed = placeGarment(
+                        ctx,
+                        input.transform,
+                        { w, h },
+                        { w: img.width, h: img.height },
+                        (x, y, gw, gh) => ctx.drawImage(img, x, y, gw, gh),
+                    );
+                    ctx.restore();
+                    if (!placed) throw new Error('garment image has unusable dimensions');
+                }
             } catch (e) {
+              garmentSkipped = true;
               log.warn('export', 'garment image failed to load, exporting body-only', e);
             }
         }
 
-        return { kind: 'composite', outputPath: canvas.toDataURL('image/jpeg', 0.9) };
+        return {
+            kind: 'composite',
+            outputPath: canvas.toDataURL('image/jpeg', 0.9),
+            ...(garmentSkipped ? { garmentSkipped: true } : {}),
+        };
     } catch (e) {
         return { kind: 'composite', outputPath: '', error: String(e) };
     }
@@ -96,7 +116,7 @@ async function garmentOnNative(input: ExportInput): Promise<ExportOutput> {
 
 export async function exportTryOn(
     input: ExportInput,
-    size: { w: number; h: number } = { w: 720, h: 960 },
+    size: Size = outputSize(),
 ): Promise<ExportOutput> {
     if (Platform.OS === 'web') return compositeOnWeb(input, size.w, size.h);
     return garmentOnNative(input);

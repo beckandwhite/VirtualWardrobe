@@ -101,6 +101,8 @@ export const zhTW: Dict = {
   'studio.skeleton.off': '骨架：關',
   'studio.pickPhoto': '選擇照片',
   'studio.saveShare': '儲存並分享',
+  'studio.notice.garmentSkipped':
+    '已儲存，但未包含服裝——其圖片無法載入。',
   'studio.recent': '最近',
   'studio.lookNumber': '造型 #{id}',
   'studio.reopened': '已重新開啟造型 #{id}',

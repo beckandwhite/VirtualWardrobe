@@ -144,8 +144,10 @@ describe('CatalogSection', () => {
       ['file:///catalog/blue-jeans.jpg'],
     );
     mockR.listStoreItems.mockResolvedValue({ ok: true, value: [item] });
-    // The copied id must match the store item id for the "added" state to show.
-    mockR.insertItem.mockResolvedValue({ ok: true, value: { id: 1 } });
+    // The returned wardrobe id (42) is unrelated to the catalog id (1): the
+    // Added feedback is keyed by the source catalog id, never the inserted
+    // item's id (#265 — the two ids live in separate tables).
+    mockR.insertItem.mockResolvedValue({ ok: true, value: { id: 42 } });
 
     const { getByText } = await render(<CatalogSection />);
     await waitFor(() => expect(getByText('catalog.add')).toBeTruthy());
@@ -169,7 +171,10 @@ describe('CatalogSection', () => {
   it('navigates to the studio with the item pre-selected on try-on', async () => {
     const item = makeStoreItem(7, 'Red Dress', 'dress', 'red');
     mockR.listStoreItems.mockResolvedValue({ ok: true, value: [item] });
-    mockR.insertItem.mockResolvedValue({ ok: true, value: { id: 7 } });
+    // Catalog id 7 and the returned wardrobe id 42 are unrelated tables; the
+    // studio deep link must carry the inserted item's id, not the catalog id
+    // (#265).
+    mockR.insertItem.mockResolvedValue({ ok: true, value: { id: 42 } });
 
     const { getByText } = await render(<CatalogSection />);
     await waitFor(() => expect(getByText('common.tryOn')).toBeTruthy());
@@ -178,9 +183,43 @@ describe('CatalogSection', () => {
 
     // Try-on copies to a user Item first, then deep-links the studio preselecting
     // that id -- the same deep link a wardrobe item uses.
-    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(studioHref(7)));
-    expect(mockRouter.push).toHaveBeenCalledWith('/studio?id=7');
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith(studioHref(42)));
+    expect(mockRouter.push).toHaveBeenCalledWith('/studio?id=42');
     expect(mockR.insertItem).toHaveBeenCalledTimes(1);
+    // Try-on does not flip the Added feedback -- only the add CTA records it.
+    expect(getByText('catalog.add')).toBeTruthy();
+  });
+
+  it('tracks Added feedback per catalog card and navigates by the inserted wardrobe id', async () => {
+    // #265 regression: catalog ids and wardrobe ids belong to separate tables,
+    // and the section renders multiple cards. Card 7 is added; the copy returns
+    // wardrobe id 42 -- only catalog card 7 may flip to Added, try-on must
+    // deep-link the studio with 42 (never 7), and adding another card must not
+    // forget the first added card within the mount.
+    const first = makeStoreItem(7, 'Red Dress', 'dress', 'red');
+    const second = makeStoreItem(8, 'Blue Jacket', 'outerwear', 'blue');
+    mockR.listStoreItems.mockResolvedValue({ ok: true, value: [first, second] });
+    mockR.insertItem.mockResolvedValue({ ok: true, value: { id: 42 } });
+
+    const { getAllByText } = await render(<CatalogSection />);
+    await waitFor(() => expect(getAllByText('catalog.add')).toHaveLength(2));
+
+    // Add catalog card 7: only that card flips to Added (and disables); the
+    // other card still offers the add CTA.
+    await fireEvent.press(getAllByText('catalog.add')[0]);
+    await waitFor(() => {
+      expect(getAllByText('catalog.added')).toHaveLength(1);
+      expect(getAllByText('catalog.add')).toHaveLength(1);
+    });
+
+    // Try-on deep-links the studio with the inserted wardrobe id, not the
+    // catalog id.
+    await fireEvent.press(getAllByText('common.tryOn')[0]);
+    await waitFor(() => expect(mockRouter.push).toHaveBeenCalledWith('/studio?id=42'));
+
+    // Adding another card does not forget the first added card within the mount.
+    await fireEvent.press(getAllByText('catalog.add')[0]);
+    await waitFor(() => expect(getAllByText('catalog.added')).toHaveLength(2));
   });
 
   it('ignores a second tap while an action is in-flight (double-tap latch)', async () => {
@@ -212,6 +251,37 @@ describe('CatalogSection', () => {
     expect(mockRouter.replace).toHaveBeenCalledWith(WARDROBE_HREF);
     expect(mockR.insertItem).toHaveBeenCalledTimes(1);
     unmount();
+  });
+
+  it('drops a cross-mode tap while an action is in-flight', async () => {
+    // The latch guards the one shared copy procedure (#265), so it excludes the
+    // other CTA's mode too: a try-on press during an add copy is dropped just
+    // like a second add tap.
+    const item = makeStoreItem(1, 'Blue Jeans');
+    mockR.listStoreItems.mockResolvedValue({ ok: true, value: [item] });
+    const deferred = createDeferred();
+    mockR.insertItem.mockReturnValue(deferred.promise);
+
+    const { getByText } = await render(<CatalogSection />);
+    await waitFor(() => expect(getByText('catalog.add')).toBeTruthy());
+
+    await act(async () => {
+      fireEvent.press(getByText('catalog.add'));
+      fireEvent.press(getByText('common.tryOn'));
+      // The cross-mode tap was dropped -- exactly one insert is in flight, and
+      // no navigation (either mode) has fired yet.
+      expect(mockR.insertItem).toHaveBeenCalledTimes(1);
+      expect(mockRouter.replace).not.toHaveBeenCalled();
+      expect(mockRouter.push).not.toHaveBeenCalled();
+      deferred.resolve({ ok: true, value: { id: 42 } });
+      await deferred.promise;
+    });
+
+    // Only the first (add) action ran to completion: it replaced to the
+    // wardrobe; the dropped try-on never inserted or pushed.
+    expect(mockRouter.replace).toHaveBeenCalledWith(WARDROBE_HREF);
+    expect(mockRouter.push).not.toHaveBeenCalled();
+    expect(mockR.insertItem).toHaveBeenCalledTimes(1);
   });
 
   it('releases the in-flight latch between sequential actions', async () => {

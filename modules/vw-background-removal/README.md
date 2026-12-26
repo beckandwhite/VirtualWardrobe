@@ -6,7 +6,9 @@ transparent PNG cut-out of the foreground subject, fully offline.
 ## Requirements
 
 - **Custom dev build required** — this module contains native Swift/Kotlin code and
-  **cannot run in Expo Go**. It is blocked on enabling prebuild / a dev client (#75).
+  **cannot run in Expo Go**. Prebuild/dev-client support is implemented (#75);
+  follow the [custom dev build setup](../../docs/dev-setup.md#11-custom-dev-build-m5-4)
+  and rebuild the native binary to link this module.
 - **iOS 17+** — uses Vision `VNGenerateForegroundInstanceMaskRequest`. Older iOS
   versions degrade (no-op).
 - **Android API 24+** — uses ML Kit Subject Segmentation
@@ -14,8 +16,12 @@ transparent PNG cut-out of the foreground subject, fully offline.
 
 ## JS API
 
+For a caller under `src/capture/` (as in the native capture adapter), use the
+relative import below. This local module is not installed as a package named
+`modules/vw-background-removal`; adjust the relative path for other caller locations.
+
 ```ts
-import { removeBackgroundAsync, isAvailable } from 'modules/vw-background-removal';
+import { removeBackgroundAsync, isAvailable } from '../../modules/vw-background-removal';
 
 const { uri, removed } = await removeBackgroundAsync(inputUri);
 // removed === true  -> `uri` is a new transparent PNG in the cache dir

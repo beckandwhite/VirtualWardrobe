@@ -107,6 +107,8 @@ export const de: Dict = {
   'studio.skeleton.off': 'Skelett: aus',
   'studio.pickPhoto': 'Foto auswählen',
   'studio.saveShare': 'Speichern & teilen',
+  'studio.notice.garmentSkipped':
+    'Ohne das Kleidungsstück gespeichert — dessen Bild konnte nicht geladen werden.',
   'studio.recent': 'Zuletzt verwendet',
   'studio.lookNumber': 'Look #{id}',
   'studio.reopened': 'Look #{id} erneut geöffnet',
