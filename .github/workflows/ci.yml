@@ -39,6 +39,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Asset provisioning CLI tests (#290)
+        # Offline subprocess tests for scripts/fetch-bg-removal.mjs model-flag
+        # normalization: no CDN downloads, no repository asset writes.
+        run: node --test tests/devops/fetch-bg-removal.test.mjs
+
       - name: Automerge workflow offline regression tests
         # Extracts the production shell block from .github/workflows/automerge.yml
         # and executes it against a fake `gh` (no network, no real merge). #291.
