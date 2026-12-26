@@ -137,6 +137,8 @@ export const en: Dict = {
   'studio.skeleton.off': 'Skeleton: off',
   'studio.pickPhoto': 'Pick photo',
   'studio.saveShare': 'Save & share',
+  'studio.notice.garmentSkipped':
+    'Saved without the garment — its image could not be loaded.',
   'studio.recent': 'Recent',
   'studio.lookNumber': 'Look #{id}',
   'studio.reopened': 'Reopened look #{id}',

@@ -92,7 +92,7 @@ export async function persistLook(
       transform: Transform;
       dims?: { w: number; h: number };
      },
-): Promise<TryOn> {
+): Promise<{ look: TryOn; garmentSkipped: boolean }> {
     const out = await exportTryOn(
          {
             bodyUri: bodyPath,
@@ -123,7 +123,11 @@ export async function persistLook(
     if (!body.ok) throw body.error;
     const tryOn = await r.insertTryOn(body.value.id, itemId, serializeTransform(transform), out.outputPath);
     if (!tryOn.ok) throw tryOn.error;
-    return tryOn.value;
+    // #302: carry the non-fatal "garment skipped" signal from the export so the
+    // studio can tell the user the look was saved WITHOUT the garment. The
+    // persisted TryOn row and transform JSON are unchanged — this only rides
+    // along beside them.
+    return { look: tryOn.value, garmentSkipped: out.garmentSkipped === true };
 }
 
 /**

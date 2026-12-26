@@ -106,6 +106,8 @@ export const it: Dict = {
   'studio.skeleton.off': 'Scheletro: disattivo',
   'studio.pickPhoto': 'Scegli foto',
   'studio.saveShare': 'Salva e condividi',
+  'studio.notice.garmentSkipped':
+    'Salvato senza il capo — non è stato possibile caricare la sua immagine.',
   'studio.recent': 'Recenti',
   'studio.lookNumber': 'Look #{id}',
   'studio.reopened': 'Look #{id} riaperto',

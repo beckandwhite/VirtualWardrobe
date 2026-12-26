@@ -106,6 +106,8 @@ export const hu: Dict = {
   'studio.skeleton.off': 'Váz: ki',
   'studio.pickPhoto': 'Fénykép kiválasztása',
   'studio.saveShare': 'Mentés és megosztás',
+  'studio.notice.garmentSkipped':
+    'Elmentve a ruházat nélkül — annak képe nem tölthető be.',
   'studio.recent': 'Legutóbbi',
   'studio.lookNumber': '{id}. look',
   'studio.reopened': '{id}. look újranyitva',
