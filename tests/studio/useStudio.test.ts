@@ -2,6 +2,8 @@ import { renderHook, waitFor, act } from '@testing-library/react-native';
 import { useStudio } from '@/studio/useStudio';
 import { r } from '@/store';
 import * as pose from '@/pose';
+import { resolveGarmentSize } from '@/studio/garmentSize';
+import { persistLook } from '@/composer/share';
 
 jest.mock('@/store', () => ({
   r: {
@@ -51,12 +53,20 @@ jest.mock('@/i18n/useI18n', () => ({
   useI18n: () => ({ t: (key: string) => key }),
 }));
 
+// Intrinsic garment size is resolved through one seam; the tests drive it.
+jest.mock('@/studio/garmentSize', () => ({
+  resolveGarmentSize: jest.fn(),
+}));
+
 const mockRepo = r as jest.Mocked<typeof r>;
+const mockResolveSize = resolveGarmentSize as jest.Mock;
+const mockPersistLook = persistLook as jest.Mock;
 const mockSafeEstimate = pose.safeEstimate as jest.Mock;
 
 describe('useStudio', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockResolveSize.mockResolvedValue({ w: 200, h: 100 });
     (mockRepo.getSetting as jest.Mock).mockResolvedValue({
       ok: true,
       value: 'file:///body.jpg',
@@ -195,5 +205,185 @@ describe('useStudio', () => {
     expect(result.current.overlay.skeletonVisible).toBe(false);
     expect(result.current.overlay.skeletonSegments).toEqual([]);
     expect(result.current.overlay.skeletonDots).toEqual([]);
+  });
+
+  describe('shared garment geometry (#263)', () => {
+    const layout = (width: number, height: number) => ({
+      nativeEvent: { layout: { width, height } },
+    });
+
+    it('lays the garment layer out as the centred contain-fit rectangle of the stage', async () => {
+      mockResolveSize.mockResolvedValue({ w: 2000, h: 1000 });
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+
+      // No stage measured yet → zero-sized, never NaN.
+      expect(result.current.overlay.garmentLayer).toMatchObject({
+        position: 'absolute',
+        left: 0,
+        top: 0,
+        width: 0,
+        height: 0,
+      });
+
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      expect(result.current.overlay.garmentLayer).toEqual({
+        position: 'absolute',
+        left: 0,
+        top: 225,
+        width: 300,
+        height: 150,
+      });
+    });
+
+    it('preserves portrait and square garment aspect ratios in the layer', async () => {
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      for (const [size, expected] of [
+        [{ w: 100, h: 400 }, { left: 75, top: 0, width: 150, height: 600 }],
+        [{ w: 50, h: 50 }, { left: 0, top: 150, width: 300, height: 300 }],
+      ] as const) {
+        mockResolveSize.mockResolvedValue(size);
+        await act(async () => {
+          result.current.onPickGarment(`file:///g-${size.w}x${size.h}.png`);
+        });
+        await waitFor(() =>
+          expect(result.current.overlay.garmentLayer).toMatchObject(expected),
+        );
+      }
+    });
+
+    it('invalidates the old size when the garment changes and disables saving until the new one resolves', async () => {
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      expect(result.current.overlay.garmentLayer.width).toBe(300);
+
+      let resolveNext: (size: { w: number; h: number }) => void = () => {};
+      mockResolveSize.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveNext = resolve;
+        }),
+      );
+      await act(async () => {
+        result.current.onPickGarment('file:///other.png');
+      });
+      // Stale 200x100 geometry is gone; save is blocked.
+      expect(result.current.controls.canSave).toBe(false);
+      expect(result.current.overlay.garmentLayer).toMatchObject({ width: 0, height: 0 });
+      await act(async () => {
+        expect(await result.current.onSave()).toBeNull();
+      });
+      expect(mockPersistLook).not.toHaveBeenCalled();
+
+      await act(async () => {
+        resolveNext({ w: 100, h: 400 });
+      });
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      expect(result.current.overlay.garmentLayer).toMatchObject({ left: 75, width: 150, height: 600 });
+    });
+
+    it('ignores a late size for a garment that is no longer current', async () => {
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      let resolveStale: (size: { w: number; h: number }) => void = () => {};
+      mockResolveSize.mockReturnValueOnce(
+        new Promise((resolve) => {
+          resolveStale = resolve;
+        }),
+      );
+      await act(async () => {
+        result.current.onPickGarment('file:///first.png');
+      });
+      mockResolveSize.mockResolvedValueOnce({ w: 10, h: 40 });
+      await act(async () => {
+        result.current.onPickGarment('file:///second.png');
+      });
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      await act(async () => {
+        resolveStale({ w: 999, h: 1 });
+      });
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      // Geometry still reflects the 10x40 second garment.
+      expect(result.current.overlay.garmentLayer).toMatchObject({ left: 75, width: 150, height: 600 });
+    });
+
+    it.each([
+      ['an unusable size', { w: 0, h: 0 }],
+      ['no size', null],
+    ])('hides the layer without NaN for %s and leaves the export fallback to the exporter', async (_label, size) => {
+      mockResolveSize.mockResolvedValue(size);
+      mockPersistLook.mockResolvedValue({ id: 5 });
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      expect(result.current.overlay.garmentLayer).toMatchObject({ width: 0, height: 0 });
+      expect(JSON.stringify(result.current.overlay.garmentLayer)).not.toMatch(/null|NaN/);
+      // An unreadable garment image is the exporter's body-only fallback case.
+      await act(async () => {
+        await result.current.onSave();
+      });
+      expect(mockPersistLook).toHaveBeenCalledTimes(1);
+    });
+
+    it('treats a rejecting size resolver as unknown size, not a crash', async () => {
+      mockResolveSize.mockRejectedValue(new Error('boom'));
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      expect(result.current.overlay.garmentLayer).toMatchObject({ width: 0, height: 0 });
+    });
+
+    it('saves at one uniform output factor that preserves the stage aspect ratio', async () => {
+      mockPersistLook.mockResolvedValue({ id: 5 });
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      await act(async () => {
+        result.current.onLayout(layout(300, 600));
+      });
+      await act(async () => {
+        await result.current.onSave();
+      });
+      expect(mockPersistLook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dims: { w: 720, h: 1440 } }),
+      );
+    });
+
+    it('falls back to 720x960 when the stage was never measured', async () => {
+      mockPersistLook.mockResolvedValue({ id: 5 });
+      const { result } = await renderHook(() =>
+        useStudio({ id: '7', source: 'wardrobe' }),
+      );
+      await waitFor(() => expect(result.current.controls.canSave).toBe(true));
+      await act(async () => {
+        await result.current.onSave();
+      });
+      expect(mockPersistLook).toHaveBeenLastCalledWith(
+        expect.objectContaining({ dims: { w: 720, h: 960 } }),
+      );
+    });
   });
 });

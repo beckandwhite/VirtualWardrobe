@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { r } from '@/store';
 import type { TryOn, ItemCategory } from '@/store';
 import { exportTryOn, downloadDataUri, type ExportOutput } from './export';
+import { outputSize } from './geometry';
 import { serializeTransform } from './transform';
 import type { Transform } from '@/pose';
 import { DEFAULT_COLOR } from '@/wardrobe/palette';
@@ -98,7 +99,7 @@ export async function persistLook(
             garmentSource: garment.inWardrobe ? garment.imagePath : { uri: garment.imagePath },
             transform,
            },
-     dims ?? { w: 720, h: 960 },
+     outputSize(dims),
      );
     if (out.error || !out.outputPath) throw new Error(out.error ?? 'export produced no image');
 

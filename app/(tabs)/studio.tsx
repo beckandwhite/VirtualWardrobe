@@ -24,8 +24,9 @@ export default function StudioScreen() {
           resizeMode="contain"
         />
         <Animated.View
+          testID="studio-garment-layer"
           {...studio.overlay.panHandlers}
-          style={studio.overlay.garmentStyle}
+          style={[studio.overlay.garmentLayer, studio.overlay.garmentStyle]}
         >
           <Image
             source={studio.garmentSource}
@@ -144,9 +145,9 @@ export default function StudioScreen() {
           style={[
             styles.button,
             styles.primary,
-            studio.controls.saving ? styles.busy : null,
+            studio.controls.saving || !studio.controls.canSave ? styles.busy : null,
           ]}
-          disabled={studio.controls.saving}
+          disabled={studio.controls.saving || !studio.controls.canSave}
           activeOpacity={0.8}
           onPress={studio.onShare}
         >
