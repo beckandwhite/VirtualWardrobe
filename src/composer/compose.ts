@@ -1,10 +1,12 @@
 import type { Transform } from '../pose/types';
+import { garmentPlacement, type Size } from './geometry';
 
 // Shared export plumbing for the composer: the export input/output types,
-// garment-URI resolution, and `placeGarment` — the single place the garment
-// transform math lives. export.ts's web renderer and the unit tests both call
-// it, so renderer and tests cannot drift. Nothing here imports expo/react-native,
-// so it stays testable without a real browser canvas.
+// garment-URI resolution, and `placeGarment` — the canvas side of the garment
+// transform. The geometry itself (contain-fit rectangle, scale, rotation) lives in
+// geometry.ts and is consumed by the studio preview as well, so preview and export
+// cannot drift. Nothing here imports expo/react-native, so it stays testable
+// without a real browser canvas.
 
 export interface ExportInput {
     bodyUri: string;
@@ -18,6 +20,13 @@ export interface ExportOutput {
     outputPath: string;
     kind: 'composite' | 'garment';
     error?: string;
+    // #302: non-fatal degradation signal. True when the garment layer was NOT
+    // drawn even though a real garment URI was supplied (the image failed to
+    // load or loaded with unusable dimensions), so the composite is body-only.
+    // Never set for the catalog://placeholder / null-URI case — there the
+    // absence of a garment is expected, not a failure. The studio surfaces this
+    // as an informational notice after saving; it must NOT block Save.
+    garmentSkipped?: boolean;
 }
 
 const CATALOG_PREFIX = 'catalog://';
@@ -52,23 +61,25 @@ export interface GarmentCanvasContext {
 }
 
 // Place a garment on a 2D canvas from a normalized 0..1 Transform: translate to
-// (x*w, y*h), rotate by `rotation` degrees, then paint a `side`-sized square
-// centred on the origin through `paint`. The placement is bracketed in
-// save/restore so the caller's canvas state is untouched. Both the web export
-// renderer (export.ts) and the unit tests call this — the transform math lives
-// here and nowhere else.
+// the garment centre (x*w, y*h), rotate by `rotation` degrees, then paint the
+// contain-fitted garment — its intrinsic aspect ratio fitted into the `stage`
+// frame and multiplied by `scale` once — centred on the origin through `paint`.
+// The placement is bracketed in save/restore so the caller's canvas state is
+// untouched. Returns false (and touches nothing) when the stage, garment size or
+// transform is unusable, so a bad dimension never reaches the canvas as NaN.
 export function placeGarment(
     ctx: GarmentCanvasContext,
     transform: Transform,
-    w: number,
-    h: number,
-    paint: (x: number, y: number, side: number) => void,
-): void {
-    const { x, y, scale, rotation } = transform;
+    stage: Size,
+    garment: Size,
+    paint: (x: number, y: number, w: number, h: number) => void,
+): boolean {
+    const placement = garmentPlacement(transform, garment, stage);
+    if (!placement) return false;
     ctx.save();
-    ctx.translate(x * w, y * h);
-    ctx.rotate((rotation * Math.PI) / 180);
-    const side = Math.max(w, h) * scale;
-    paint(-side / 2, -side / 2, side);
+    ctx.translate(placement.cx, placement.cy);
+    ctx.rotate((placement.rotation * Math.PI) / 180);
+    paint(-placement.w / 2, -placement.h / 2, placement.w, placement.h);
     ctx.restore();
+    return true;
 }

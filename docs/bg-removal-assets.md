@@ -124,19 +124,27 @@ pulls from the CDN; the tgz integrity is enforced by `npm ci` / the lockfile.
 
 ## AC3 — verification
 
-- **`npm run verify:imgly`** (`scripts/verify-bg-removal.mjs`) proves the
-  security property offline: it confirms the live CDN manifest's SHA-256 equals
-  the pinned keystone, verifies a live content-addressed chunk, and verifies every
-  locally vendored chunk file against its content-addressed name.
+- **`npm run verify:imgly`** (`scripts/verify-bg-removal.mjs`) attempts to verify
+  the live CDN manifest and one live content-addressed chunk, then verifies the
+  local manifest and every locally present chunk. CDN fetch failures are logged
+  and fall back to local checks; missing local assets are also logged rather than
+  failed. A successful exit therefore does not prove that all runtime assets are
+  available. To explicitly avoid network access, run:
+  ```bash
+  npm run verify:imgly -- --offline
+  ```
+  This checks the local manifest and present chunks only, not model completeness
+  or actual background removal.
 - **`npm test`** runs `tests/capture/imglyAssets.test.ts` — the SRI matcher,
   keystone/content-addressed pins, the fail-closed verify, and the fetch
   interceptor (poisoned chunk blocked, matching chunk allowed, non-imgly fetches
   untouched, idempotent install).
-- **Full in-browser removal** (AC3's "successfully removing a background") needs
-  `onnxruntime-web` + Chromium, which are intentionally absent today (the engine
-  is #78's scope). `verify:imgly --removal` skips cleanly with a clear message
-  until #78 wires the engine; the SRI gate [1]/[2] above is the security proof
-  that #78 will inherit.
+- **Full in-browser removal is not implemented in this verifier.**
+  `npm run verify:imgly -- --removal` checks whether `onnxruntime-web` and
+  Playwright can be imported. When absent it skips; when present it reports that
+  the path is exercisable, but does not launch Chromium, remove a background, or
+  assert transparent output. Do not use that result as evidence of successful
+  in-browser removal. The app's web removal implementation remains a passthrough.
 
 ## Keeping the pins fresh
 

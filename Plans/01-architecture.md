@@ -35,33 +35,47 @@
 - `src/pose/PoseProvider.ts` — platform abstraction. Web impl = TFJS MoveNet; native impl =
   manual stub now, MediaPipe later. The composer only ever talks to this interface.
 - `src/composer/` — converts keypoints → an auto-scaled garment "box" transform, plus the
-  manual transform layer (position/scale/rotation/opacity), and export/share via
-  `expo-image-manipulator`.
+  manual transform layer (position/scale/rotation/opacity). Web export composites
+  body + garment via canvas; native export produces a garment-only JPEG via
+  `expo-image-manipulator`, shared through `expo-sharing`.
 - `src/store/` — `expo-sqlite` wrapper + schemas: `Item`, `BodyPhoto`, `TryOn`, `StoreItem`.
   The store is the single source of truth; UI is stateless w.r.t. persistence.
-- `app/` — Expo Router screens: `(onboarding)`, `(wardrobe)`, `studio`, `catalog`.
+- `app/` — Expo Router entry at `app/index.tsx`, five screens under `app/(tabs)/`
+  (`welcome`, `me`, `wardrobe`, `studio`, `looks`), and the `app/capture.tsx` modal.
+  Catalog browsing is embedded in Wardrobe; there is no standalone catalog route.
 - `assets/store.json` (+ images) — bundled catalog; ingested into the store on first run.
 
 ## 3. Data model (local, GDPR-clean — no personal data leaves device)
 
 ```
 Item        { id, type: 'top'|'bottom'|'dress'|'outerwear'|'shoes'|'other',
-              category, color, tags[], thumbnailPath, fullPath, createdAt }
-BodyPhoto   { id, path, pose?: Keypoint[], createdAt }
-TryOn       { id, bodyPhotoId, itemId, transform: {x,y,scale,rotation,opacity},
-              outputPath, createdAt }
-StoreItem   { id, source: 'catalog', name, category, color, imagePaths[], specs?, createdAt }
+              name, color, tags: string[], thumbnailPath: string | null,
+              imagePath, createdAt }
+BodyPhoto   { id, path, createdAt }
+TryOn       { id, bodyPhotoId, itemId, transform: string,
+              outputPath: string | null, createdAt }
+StoreItem   { id, source: 'catalog', name, category, color,
+              imagePaths: string[], specs: string | null, createdAt }
 Keypoint    { name: string, x: number, y: number, score?: number }  // normalized 0..1
 ```
+
+The persisted/domain interfaces are defined in `src/store/db.ts`. `TryOn.transform`
+is JSON text encoding `{x,y,scale,rotation,opacity}`, not an object on the row.
+Schema v2 stores item tags and catalog image paths as JSON arrays in TEXT columns.
+The repository (`src/store/repo.ts`) exposes `Promise<Result<T>>`: callers inspect
+`ok` and handle `value` or `error` rather than expecting SQLite failures to throw.
 
 Transform math (auto-box from pose) is pure → unit-tested in `tests/`.
 
 ## 4. Pose flow
 1. User picks a body photo (or captures).
-2. `PoseProvider.estimate(bodyPhoto)` → keypoints (web) or `null` (native manual fallback).
+2. `safeEstimate(provider, bodyPhoto)` → keypoints (web) or `[]` (native manual
+   fallback or failed estimation); the provider interface returns `Promise<Keypoint[]>`.
 3. If keypoints: `computeGarmentBox(keypoints, garmentType)` → initial transform.
 4. Manual layer always available to override/adjust.
-5. `exportTryOn(composition)` → shared image + `TryOn` row.
+5. `exportTryOn(composition)` → composite JPEG on web, garment-only JPEG on native.
+   `persistLook` saves the body photo, item reference, transform and output path in
+   a `TryOn` row; `shareLook` downloads the web image or opens the native share sheet.
 
 ## 5. Cross-platform strategy
 - Web is the primary onboarding + demo path (no native tooling, instant).
@@ -73,7 +87,8 @@ Transform math (auto-box from pose) is pure → unit-tested in `tests/`.
 - These are deliberately out of scope to keep the first milestone shippable.
 
 ## 7. Tooling
-- Expo (SDK 51/52+) + TypeScript strict + Expo Router.
+- Expo SDK 58 + TypeScript strict + Expo Router (see `package.json` and
+  `package-lock.json` for dependency ranges and locked versions).
 - Reanimated for drag/scale; `expo-camera`, `expo-image-picker`, `expo-image-manipulator`,
   `expo-sqlite`.
 - Pose: Web = `@tensorflow-models/pose-detection`; native later = `@mediapipe/tasks-vision`

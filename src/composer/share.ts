@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { r } from '@/store';
 import type { TryOn, ItemCategory } from '@/store';
 import { exportTryOn, downloadDataUri, type ExportOutput } from './export';
+import { outputSize } from './geometry';
 import { serializeTransform } from './transform';
 import type { Transform } from '@/pose';
 import { DEFAULT_COLOR } from '@/wardrobe/palette';
@@ -91,14 +92,14 @@ export async function persistLook(
       transform: Transform;
       dims?: { w: number; h: number };
      },
-): Promise<TryOn> {
+): Promise<{ look: TryOn; garmentSkipped: boolean }> {
     const out = await exportTryOn(
          {
             bodyUri: bodyPath,
             garmentSource: garment.inWardrobe ? garment.imagePath : { uri: garment.imagePath },
             transform,
            },
-     dims ?? { w: 720, h: 960 },
+     outputSize(dims),
      );
     if (out.error || !out.outputPath) throw new Error(out.error ?? 'export produced no image');
 
@@ -122,7 +123,11 @@ export async function persistLook(
     if (!body.ok) throw body.error;
     const tryOn = await r.insertTryOn(body.value.id, itemId, serializeTransform(transform), out.outputPath);
     if (!tryOn.ok) throw tryOn.error;
-    return tryOn.value;
+    // #302: carry the non-fatal "garment skipped" signal from the export so the
+    // studio can tell the user the look was saved WITHOUT the garment. The
+    // persisted TryOn row and transform JSON are unchanged — this only rides
+    // along beside them.
+    return { look: tryOn.value, garmentSkipped: out.garmentSkipped === true };
 }
 
 /**

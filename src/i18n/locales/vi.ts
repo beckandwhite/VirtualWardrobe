@@ -105,6 +105,8 @@ export const vi: Dict = {
   'studio.skeleton.off': 'Khung xương: tắt',
   'studio.pickPhoto': 'Chọn ảnh',
   'studio.saveShare': 'Lưu & chia sẻ',
+  'studio.notice.garmentSkipped':
+    'Đã lưu mà không có trang phục — không thể tải hình ảnh của trang phục.',
   'studio.recent': 'Gần đây',
   'studio.lookNumber': 'Look #{id}',
   'studio.reopened': 'Đã mở lại look #{id}',

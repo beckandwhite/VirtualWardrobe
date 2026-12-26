@@ -106,6 +106,8 @@ export const fr: Dict = {
   'studio.skeleton.off': 'Squelette : désactivé',
   'studio.pickPhoto': 'Choisir une photo',
   'studio.saveShare': 'Enregistrer et partager',
+  'studio.notice.garmentSkipped':
+    'Enregistré sans le vêtement — son image n\'a pas pu être chargée.',
   'studio.recent': 'Récents',
   'studio.lookNumber': 'Look #{id}',
   'studio.reopened': 'Look #{id} rouvert',

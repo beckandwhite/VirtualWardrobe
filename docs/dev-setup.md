@@ -73,8 +73,9 @@ npx eslint . --max-warnings 0
 
 ## 6. Catalog (M1-4)
 
-`npm run fetch:catalog` re-generates category placeholder PNGs from
-`scripts/gen-placeholders.mjs`. `assets/store.json` is the source of truth;
+`npm run gen-placeholders` re-generates the studio demo PNGs
+(`assets/sample/body.png` and `assets/sample/garment.png`) via
+`scripts/gen-placeholders.mjs`; it does not fetch the catalog. `assets/store.json` is the source of truth for the catalog;
 ingestion into SQLite happens at boot and is idempotent under `catalog_ingested`
 flag (see `src/catalog/ingest.ts`).
 
@@ -83,10 +84,10 @@ flag (see `src/catalog/ingest.ts`).
 Each dev-environment limitation below has unblocking work items (autonomous briefs groomed
 2026-09-21, D25):
 
-- **Render a web UI (no browser in the sandbox).** `@playwright/test` is not installed;
-   even then, the harness below is **skippable** when the model bytes are absent, so CI
-  stays green in a clean checkout. → **M3-8** (docs, see [§8](#8-web-test-environment-playwright-m3-8)) /
-   **M3-9** (install + run here).
+- **Render a web UI.** Playwright is a project devDependency; install Chromium
+  as described in [§8](#8-web-test-environment-playwright-m3-8). Browser availability
+  is host-specific. Use `npm run e2e:web` for required regression assertions;
+  the legacy pose harness below is diagnostic, not a regression gate.
 - **Run the iOS/Android simulator.** Same story; native E2E (Expo Go / Detox) is out of
    scope for M3-5. The test *environment* is now in scope for two pairs (doc + setup):
     **M3-10**/**M3-11** (Android emulator + device, see [§9](#9-android-test-environment-m3-10)) and
@@ -96,35 +97,34 @@ Each dev-environment limitation below has unblocking work items (autonomous brie
    graph is **committed to the repo** under `assets/pose/movenet-singlepose-lite/`
    (**M3-7**, DONE; **M3-6** closed as superseded). `npm run fetch:pose` is a pure **local
    copy** (`assets/pose` → `public/pose`), not a download, so a fresh clone needs no mirror
-   and no external model URL (§2). The e2e harness stays skippable: a model-absent run
-   asserts the **manual-fallback** path and exits 0, so CI is green on a clean checkout.
+   and no external model URL (§2). A model-absent web regression run selects the
+   **manual-fallback** path but must still pass its browser assertions.
     → **M3-7** (the long-term path, DONE) / **M3-6** (the fast ONNX→TFJS path, superseded).
    Network-free wiring is proved by `npm run verify:pose` (§2 / D42).
 
 ### M3-5 harness (`npm run e2e:pose`)
 - **Script:** `scripts/pose-smoke.mjs` — a thin Playwright runner that drives
-   `expo start --web` through a fixture body photo + catalog garment, waits for
-   MoveNet auto-place *or* the "Auto-drape unavailable — adjusting manually"
-    banner (assert on the status text), and captures a PNG to
+   `expo start --web`, opens `/studio` without injecting a body-photo fixture or
+   garment, waits for its expected auto/manual status text, and captures a PNG to
    `docs/screenshots/studio-<ts>.png`.
 - **Skip logic:** the harness detects `process.env.MOVENET_MODEL_URL` *and* the
     presence of `public/pose/movenet-singlepose-lite/`. When either is missing,
-    the run asserts the **manual-fallback** path instead of failing, so CI is
-    green on a clean machine (ADR-004: the model is an enhancement, not a gate).
+    the run expects the **manual-fallback** path. This selects the expected status
+    only; it does not configure the app's model URL or disable app inference.
 - **Pure decision, jest-testable:** `scripts/pose-smoke-path.mjs` exports
    `decidePath({ modelUrl, modelDir })` — a pure function returning `'auto'` or
-   `'manual'`. That's the one thing we can unit-test in the sandbox; the actual
-    `e2e:pose` run is a one-line `node scripts/pose-smoke.mjs` and is deferred
-   to a browser-available machine (M3-5 AC1 deferred for the same reason as
-    M2-1's screenshot DoD; no `@playwright/test` installed yet).
+   `'manual'`. `npm run e2e:pose:check` runs its browser-free self-test.
+- **Diagnostic limitation:** status-wait timeouts are caught and logged; console
+  errors are counted, not failed. An exit 0 is not evidence that the expected
+  status rendered. Use `npm run e2e:web` for hard regression checks.
 - **Demo note auto-gen:** after a run, the script writes
    `docs/screenshots/last-run.md` with the path + the captured PNG filename.
 
 ## 8. Web-test environment (Playwright) (M3-8)
 
-Stands up the browser-driven test env the [§7.1](#7-dev-environment-limitations-m3-5)
-"render a web UI" limitation blocks. This section is the **doc**; the actual install +
-run on a browser-capable machine is **M3-9**.
+Install the browser needed by the smoke scripts in [§7](#7-dev-environment-limitations-m3-5).
+See [testing.md](testing.md#web-regression-smoke) for the current regression command,
+environment variables, and report contract.
 
 ### Install
 
@@ -132,7 +132,6 @@ Playwright is a **devDependency only** — it never enters the app bundle, so AD
 minimal-deps / offline runtime stance is unaffected (nothing here ships to users):
 
 ```bash
-npm i -D @playwright/test            # test-only; not a runtime dep (ADR-004)
 npx playwright install --with-deps chromium
 ```
 
@@ -159,8 +158,8 @@ One-time OS browser deps, per platform:
 The harness dynamically imports Playwright and manages the Expo web server itself:
 
 - `npm run e2e:pose` runs `scripts/pose-smoke.mjs`, which spawns `expo start --web` (non-blocking),
-  polls until the server is ready, then drives it through a fixture body photo + catalog garment
-  (see [§7](#7-dev-environment-limitations-m3-5)'s "M3-5 harness"). It does an **optional dynamic
+  waits for the server, then opens `/studio` (see [§7](#7-dev-environment-limitations-m3-5)'s
+  "M3-5 harness"). It does an **optional dynamic
   `import('@playwright/test')`** so a clean checkout without the dep still lints and runs (browser
   pass skips cleanly, exit 0).
 - That dynamic import is why `eslint.config.js` carries an `import/no-unresolved: 'off'`
@@ -188,27 +187,32 @@ Expected artifacts:
 - A regenerated `docs/screenshots/last-run.md` recording the path taken + the captured PNG
   filename.
 
-### Verify and skip behavior (do not regress the skippable contract)
+### Expected path and diagnostic limits
 
-The harness is **skippable by design** (ADR-004: the MoveNet model is an enhancement, not a
-gate), decided by `scripts/pose-smoke-path.mjs`'s pure `decidePath({ modelUrl, modelDir })`:
+The legacy harness selects an expected path using the same rule as
+`scripts/pose-smoke-path.mjs`'s pure `decidePath({ modelUrl, modelDir })`:
 
 - **Model present** — `MOVENET_MODEL_URL` set **and** `public/pose/movenet-singlepose-lite/`
-  exists → **auto** path: asserts MoveNet auto-place, captures the PNG.
+  is nonempty → **auto** expected status, captures the PNG.
 - **Model absent** — either missing → **manual** path: asserts the "Auto-drape unavailable —
-  adjusting manually" banner and **exits 0** (still captures a PNG of the manual-fallback
-  path). CI stays green on a clean machine.
+  adjusting manually" status is expected, and a PNG is captured. A status timeout
+  is logged rather than failed, so the screenshot must be inspected; do not treat
+  exit 0 as proof of the manual path.
 
 `npm run e2e:pose:check` runs the pure `decidePath` selftest — the one piece unit-testable
 without a browser.
+
+Only failure to import Playwright skips the browser pass. Once imported, an
+unavailable Chromium binary, server failure, or screenshot failure can fail the
+run. Hosted CI uses `e2e:web`, not this legacy diagnostic harness.
 
 ### Gotchas
 
 - `@playwright/test` stays a **devDependency**; never move it to `dependencies`.
 - On Linux CI, a missing `--with-deps` surfaces as a Chromium launch failure (missing
   `.so`), not a Playwright install error — install the OS deps first.
-- No display → run headless (Playwright's default) or under Xvfb; the sandbox has no browser
-  at all, which is why M3-9 defers the real run to a browser-capable machine.
+- No display → run headless (Playwright's default) or under Xvfb. Install Chromium
+  on the host before claiming browser verification.
 - Keep the eslint `scripts/**/*.mjs` `import/no-unresolved` carve-out (see above).
 - Don't commit the Chromium cache or `node_modules`; screenshots under `docs/screenshots/`
   are the shareable artifact.
@@ -341,8 +345,9 @@ dev build** via `expo-dev-client` + EAS. Expo Go stays valid for pure-JS/web wor
 
 ### What M5-4 added
 
-- `expo-dev-client` + `expo-modules-core` as direct dependencies (pinned `~57.0.19`
-  to match Expo SDK 57).
+- `expo-dev-client` + `expo-modules-core` as direct dependencies. The current
+  project uses Expo SDK 58; see `package.json` and `package-lock.json` for the
+  declared ranges and installed versions.
 - `eas.json` with `development` / `preview` / `production` profiles.
 - `app.json` native identifiers: `ios.bundleIdentifier` and `android.package`
   (`com.beckandwhite.virtualwardrobe`).
