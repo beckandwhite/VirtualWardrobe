@@ -1267,3 +1267,19 @@ and the skippable `e2e:web` all green.
 - **Consequences:** no bare `console.warn/error` remains in `src/` or `app/`. Console output format
   changed from ad-hoc strings to `[scope] message`. Logs may contain file URIs and stack traces —
   no user photos or settings values are logged; a share-logs UI is not part of #98.
+
+## Shared studio/export garment geometry (#263)
+
+- **Decision:** keep the preview's contain-fit semantics (option A in #263). `src/composer/geometry.ts`
+  is the single, framework-free home of `containFit` (centred, unscaled garment rectangle),
+  `garmentPlacement` and `outputSize`. The studio sizes a static layer to `containFit(garment, stage)`
+  and animates only opacity + translate/scale/rotate about its centre; the web exporter calls
+  `placeGarment`, which contain-fits the loaded image into the output canvas and applies the same
+  Transform once. No Transform schema change; saved transform JSON is unchanged.
+- **Output size:** one uniform factor `max(1, 720/w, 960/h)` with integer rounding (unknown stage →
+  720×960), replacing the independent width/height floors that distorted the stage aspect ratio.
+- **Garment size:** `src/studio/garmentSize.ts` resolves intrinsic dimensions (bundled asset via
+  `expo-asset`, URIs via `Image.getSize`). Saving waits for the measurement to settle; a *settled but
+  unusable* size (image missing/unreadable) hides the preview layer and leaves the exporter's existing
+  body-only failed-load fallback in place, so the sample/failed-load policies and `e2e:web` save-share
+  are unchanged.

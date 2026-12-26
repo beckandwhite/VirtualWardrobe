@@ -83,6 +83,11 @@ jest.mock('@/studio/bodySource', () => ({
   resolveBodySource: (_uri: unknown, sample: unknown) => sample,
 }));
 
+// Intrinsic garment size is resolved through one seam; default to a usable 2:1.
+jest.mock('@/studio/garmentSize', () => ({
+  resolveGarmentSize: jest.fn(),
+}));
+
 // Slider: named export — shape must match `export function Slider`.
 jest.mock('@/studio/Slider', () => ({
   Slider: ({ label }: { label: string }) => {
@@ -112,11 +117,13 @@ jest.mock('@/i18n/useI18n', () => ({
 import { r } from '@/store';
 import * as poseModule from '@/pose';
 import * as shareModule from '@/composer/share';
+import { resolveGarmentSize } from '@/studio/garmentSize';
 import StudioScreen from '../../app/(tabs)/studio';
 
 const mockR = r as jest.Mocked<typeof r>;
 const mockSafeEstimate = poseModule.safeEstimate as jest.Mock;
 const mockPersistLook = shareModule.persistLook as jest.Mock;
+const mockResolveSize = resolveGarmentSize as jest.Mock;
 
 const STUB_GARMENT_ITEM = {
   id: 1,
@@ -166,6 +173,7 @@ describe('StudioScreen', () => {
     (mockR.listStoreItems as jest.Mock).mockResolvedValue({ ok: true, value: [] });
     mockSafeEstimate.mockResolvedValue([]);
     mockPersistLook.mockResolvedValue({ id: 99 });
+    mockResolveSize.mockResolvedValue({ w: 200, h: 100 });
   });
 
   it('shows the manual-mode banner on mount when no keypoints are detected', async () => {
@@ -267,5 +275,59 @@ describe('StudioScreen', () => {
     await fireEvent.press(getByText('studio.skeleton.off'));
     expect(getByText('studio.skeleton.on')).toBeTruthy();
     expect(queryAllByTestId('skeleton-overlay')).toHaveLength(0);
+  });
+
+  describe('shared garment geometry (#263)', () => {
+    const stageLayout = {
+      nativeEvent: { layout: { width: 300, height: 600 } },
+    };
+
+    it('places the garment layer at the contain-fit rectangle of the stage', async () => {
+      (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
+      mockResolveSize.mockResolvedValue({ w: 200, h: 100 });
+      const { getByTestId } = await render(<StudioScreen />);
+      await fireEvent(getByTestId('studio-stage'), 'layout', stageLayout);
+      await waitFor(() => {
+        const layer = StyleSheet.flatten(getByTestId('studio-garment-layer').props.style);
+        expect(layer).toMatchObject({ position: 'absolute', left: 0, top: 225, width: 300, height: 150 });
+      });
+    });
+
+    it('disables save/share until the garment size is known, then enables it', async () => {
+      (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
+      let resolveSize: (size: { w: number; h: number }) => void = () => {};
+      mockResolveSize.mockReturnValue(
+        new Promise((resolve) => {
+          resolveSize = resolve;
+        }),
+      );
+      const { getByText } = await render(<StudioScreen />);
+      await waitFor(() => expect(mockSafeEstimate).toHaveBeenCalled());
+      await fireEvent.press(getByText('studio.saveShare'));
+      expect(mockPersistLook).not.toHaveBeenCalled();
+
+      resolveSize({ w: 200, h: 100 });
+      await waitFor(async () => {
+        await fireEvent.press(getByText('studio.saveShare'));
+        expect(mockPersistLook).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    it('still saves via the exporter body-only fallback when the garment image is unreadable', async () => {
+      (mockR.listItems as jest.Mock).mockResolvedValue({ ok: true, value: [STUB_GARMENT_ITEM] });
+      mockResolveSize.mockResolvedValue(null);
+      const { getByText, getByTestId } = await render(<StudioScreen />);
+      await waitFor(() => expect(mockSafeEstimate).toHaveBeenCalled());
+      await fireEvent(getByTestId('studio-stage'), 'layout', stageLayout);
+      // Preview stays hidden (zero-sized), never NaN.
+      expect(StyleSheet.flatten(getByTestId('studio-garment-layer').props.style)).toMatchObject({
+        width: 0,
+        height: 0,
+      });
+      await waitFor(async () => {
+        await fireEvent.press(getByText('studio.saveShare'));
+        expect(mockPersistLook).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 });

@@ -30,9 +30,11 @@ import {
   type ShareResult,
 } from '@/composer/share';
 import { EXPORT_ERROR_NOTICE, noticeForShare } from '@/composer/notice';
+import { containFit, isUsableSize, outputSize, type Size } from '@/composer/geometry';
 import { useI18n } from '@/i18n/useI18n';
 import { resolveBodySource } from '@/studio/bodySource';
 import { projectSkeleton } from '@/studio/skeleton';
+import { resolveGarmentSize } from '@/studio/garmentSize';
 import { parseItemId } from '@/navigation/routes';
 import sampleBody from '../../assets/sample/body.png';
 import sampleGarment from '../../assets/sample/garment.png';
@@ -73,22 +75,9 @@ function toCatalogGarment(item: StoreItem): StudioGarment {
   };
 }
 
-function placeholderGarment(): StudioGarment {
-  return {
-    id: 0,
-    type: 'top',
-    name: 'Sample garment',
-    imagePath: CATALOG_PLACEHOLDER,
-    inWardrobe: false,
-  };
-}
-
-function resolveGarmentSource(
-  garment: StudioGarment,
-): ImageSourcePropType {
-  return garment.imagePath &&
-    !garment.imagePath.startsWith(CATALOG_PLACEHOLDER)
-    ? { uri: garment.imagePath }
+function resolveGarmentSource(imagePath: string): ImageSourcePropType {
+  return imagePath && !imagePath.startsWith(CATALOG_PLACEHOLDER)
+    ? { uri: imagePath }
     : sampleGarment;
 }
 
@@ -111,6 +100,12 @@ export function useStudio(params: StudioRouteParams) {
   const [saving, setSaving] = useState(false);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [dims, setDims] = useState({ w: 0, h: 0 });
+  // Intrinsic garment size, tagged with the source it was measured for so a
+  // changed garment invalidates the old size immediately (no stale geometry).
+  const [measured, setMeasured] = useState<{
+    source: ImageSourcePropType;
+    size: Size | null;
+  } | null>(null);
   const [manualBanner, setManualBanner] = useState({
     open: true,
     dismissed: false,
@@ -141,6 +136,37 @@ export function useStudio(params: StudioRouteParams) {
       alive = false;
     };
   }, []);
+
+  const imagePath = garment?.imagePath ?? CATALOG_PLACEHOLDER;
+  const garmentSource = useMemo(
+    () => resolveGarmentSource(imagePath),
+    [imagePath],
+  );
+  // `settled` = the measurement for the CURRENT source has finished (size may
+  // still be null when the image is missing/unreadable); a stale or in-flight
+  // measurement is not settled, so old geometry is never reused.
+  const settled = measured !== null && measured.source === garmentSource;
+  const garmentSize = settled ? measured.size : null;
+
+  useEffect(() => {
+    let alive = true;
+    resolveGarmentSize(garmentSource)
+      .then((size) => {
+        if (alive) {
+          setMeasured({
+            source: garmentSource,
+            size: isUsableSize(size) ? size : null,
+          });
+        }
+      })
+      .catch((error) => {
+        log.error('studio', 'garment size resolve failed', error);
+        if (alive) setMeasured({ source: garmentSource, size: null });
+      });
+    return () => {
+      alive = false;
+    };
+  }, [garmentSource]);
 
   const sx = useSharedValue(IDENTITY_TRANSFORM.x);
   const sy = useSharedValue(IDENTITY_TRANSFORM.y);
@@ -288,12 +314,23 @@ export function useStudio(params: StudioRouteParams) {
   );
   /* eslint-enable react-hooks/refs */
 
+  // Static layer: the garment's centred contain-fit rectangle in the stage —
+  // the same containFit the web exporter uses. Zero-sized (invisible) until both
+  // the stage and the garment's intrinsic size are known, so no NaN styles.
+  const garmentLayer = useMemo(() => {
+    const fit = containFit(garmentSize, { w: dims.w, h: dims.h });
+    return {
+      position: 'absolute' as const,
+      left: fit?.x ?? 0,
+      top: fit?.y ?? 0,
+      width: fit?.w ?? 0,
+      height: fit?.h ?? 0,
+    };
+  }, [garmentSize, dims.w, dims.h]);
+
+  // Animated part: opacity + translate / scale / rotate about the layer centre,
+  // which is the stage centre, so scale and rotation apply exactly once.
   const garmentStyle = useAnimatedStyle(() => ({
-    position: 'absolute',
-    left: 0,
-    top: 0,
-    width: size.value.w,
-    height: size.value.h,
     opacity: opacity.value,
     transform: [
       { translateX: (sx.value - 0.5) * size.value.w },
@@ -303,15 +340,22 @@ export function useStudio(params: StudioRouteParams) {
     ],
   }));
 
+  // Saving waits for the garment's measurement to settle. A settled-but-unusable
+  // size means the garment image itself is missing/unreadable: the preview layer
+  // stays hidden (no NaN styles) and the exporter applies its existing body-only
+  // fallback for an image that fails to load — it never places a garment of
+  // unknown size.
+  const canSave = garment !== null && settled;
+
   const onSave = useCallback(async (): Promise<TryOn | null> => {
-    if (!garment) return null;
+    if (!garment || !settled) return null;
     setSaving(true);
     try {
       return await persistLook({
         garment,
         bodyPath: bodyPath ?? 'sample://body',
         transform,
-        dims: { w: Math.max(dims.w, 720), h: Math.max(dims.h, 960) },
+        dims: outputSize(dims),
       });
     } catch (error) {
       log.error('studio', 'export/save failed', error);
@@ -320,7 +364,7 @@ export function useStudio(params: StudioRouteParams) {
     } finally {
       setSaving(false);
     }
-  }, [garment, bodyPath, transform, dims.w, dims.h]);
+  }, [garment, settled, bodyPath, transform, dims]);
 
   const onShare = useCallback(async () => {
     const row = await onSave();
@@ -395,7 +439,7 @@ export function useStudio(params: StudioRouteParams) {
 
   return {
     garment,
-    garmentSource: resolveGarmentSource(garment ?? placeholderGarment()),
+    garmentSource,
     bodySource,
     transform,
     pose: {
@@ -409,6 +453,7 @@ export function useStudio(params: StudioRouteParams) {
     controls: {
       showSkeleton,
       saving,
+      canSave,
       notice,
       transform,
       sliders: [
@@ -442,6 +487,7 @@ export function useStudio(params: StudioRouteParams) {
       ],
     },
     overlay: {
+      garmentLayer,
       garmentStyle,
       panHandlers: panResponder.panHandlers,
       skeletonVisible: showSkeletonOverlay,
