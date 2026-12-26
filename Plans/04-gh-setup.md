@@ -38,9 +38,10 @@ reconciliation; prefer the explicit read commands above and targeted edits.
 
 ## Notes
 - `gh project` requires the `project` scope on the token (it's the #1 gotcha).
-- GitHub Projects v2 is used; the built-in `Status` field remains unchanged because GitHub does
-   not allow deleting it. The custom `Board Status` field has `Backlog`, `To Do`, `In Progress`,
-   `Done`, and `Shipped`.
+- GitHub Projects v2 is used. The operational `Status` field has `Ideas`,
+  `Planning/Grilling`, `Ready to pickup`, `In Progress`, and `Done` (see `AGENTS.md`).
+  The legacy custom `Board Status` field remains with `Backlog`, `To Do`,
+  `In Progress`, `Done`, and `Shipped`; it is a different field with different IDs.
 - Inspect existing resources before manual creation; do not create duplicate issues to repair metadata.
 
 ## Conventions

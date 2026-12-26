@@ -6,7 +6,7 @@ GitHub is the operational source of truth for work-item state:
 
 - Issues: https://github.com/beckandwhite/VirtualWardrobe/issues
 - Project: https://github.com/users/beckandwhite/projects/1
-- Milestones, labels, comments, issue state, and `Board Status` are read from GitHub.
+- Milestones, labels, comments, issue state, and the operational `Status` field are read from GitHub.
 - GitHub issue bodies are the only full work-item specifications. Do not infer current status from
   local summaries when GitHub disagrees.
 - Keep concise implementation status, dependencies, and durable decisions in the local backlog,
@@ -33,7 +33,7 @@ gh issue list --repo $repo --milestone 'M5 Devops' --state all --limit 100 --jso
 
 - Use `gh issue edit` or `gh api` for live issue title, body, milestone, labels, comments, and
   open/closed state.
-- Use `gh project item-edit` for the custom `Board Status` single-select field. Its options are
+- Use `gh project item-edit` for the operational `Status` single-select field. Its options are
   `Ideas`, `Planning/Grilling`, `Ready to pickup`, `In Progress`, `Done` (see the ID table under
   **Autonomous run lifecycle**; re-list with `gh project field-list` if an edit is rejected).
 - Add missing issue cards with `gh project item-add 1 --owner beckandwhite --url <issue-url>`.
@@ -58,9 +58,9 @@ without pausing for human approval between steps. **Commit early, push, and rais
 do not hold finished work in the working tree waiting for permission. The run is only
 "done" once the item is merged and closed, or explicitly handed to a human.
 
-### `Board Status` field (live IDs)
+### `Status` field (live IDs)
 
-`Board Status` is a single-select project field. Current options (re-list with
+`Status` is the operational single-select project field. Current options (re-list with
 `gh project field-list 1 --owner beckandwhite --format json` if an edit is rejected — IDs can change):
 
 | Status            | Option ID  |
@@ -72,7 +72,11 @@ do not hold finished work in the working tree waiting for permission. The run is
 | Done              | `98236657` |
 
 - Project ID: `PVT_kwHOA6-ZGM4BkOSP`
-- `Board Status` field ID: `PVTSSF_lAHOA6-ZGM4BkOSPzhi_onA`
+- `Status` field ID: `PVTSSF_lAHOA6-ZGM4BkOSPzhi_onA`
+
+The legacy custom `Board Status` field also exists, with ID
+`PVTSSF_lAHOA6-ZGM4BkOSPzhi_qDA` and options `Backlog`, `To Do`, `In Progress`,
+`Done`, `Shipped`. Do not confuse it with the operational `Status` field above.
 
 Resolve a card's item ID from an issue number:
 
