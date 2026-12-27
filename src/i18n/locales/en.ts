@@ -116,6 +116,7 @@ export const en: Dict = {
   'capture.bg.useCutout': 'Use cutout',
   'capture.bg.keepOriginal': 'Keep original',
   'capture.bg.retry': 'Try again',
+  'capture.saveFailed': "Couldn't save the item. Try again.",
 
   // Item detail / edit screen
   'item.notFound': 'Item not found.',

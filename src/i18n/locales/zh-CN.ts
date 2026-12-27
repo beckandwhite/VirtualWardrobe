@@ -84,6 +84,7 @@ export const zhCN: Dict = {
   'capture.bg.useCutout': '使用抠图',
   'capture.bg.keepOriginal': '保留原图',
   'capture.bg.retry': '重试',
+  'capture.saveFailed': '无法保存该单品，请重试。',
   'item.notFound': '未找到该单品。',
   'item.label.type': '类型',
   'item.label.color': '颜色',

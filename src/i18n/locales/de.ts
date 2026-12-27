@@ -88,6 +88,7 @@ export const de: Dict = {
   'capture.bg.useCutout': 'Freisteller verwenden',
   'capture.bg.keepOriginal': 'Original behalten',
   'capture.bg.retry': 'Erneut versuchen',
+  'capture.saveFailed': 'Das Teil konnte nicht gespeichert werden. Bitte erneut versuchen.',
   'item.notFound': 'Teil nicht gefunden.',
   'item.label.type': 'Typ',
   'item.label.color': 'Farbe',

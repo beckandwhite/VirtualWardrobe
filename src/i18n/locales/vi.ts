@@ -87,6 +87,7 @@ export const vi: Dict = {
   'capture.bg.useCutout': 'Dùng ảnh đã tách nền',
   'capture.bg.keepOriginal': 'Giữ ảnh gốc',
   'capture.bg.retry': 'Thử lại',
+  'capture.saveFailed': 'Không thể lưu món đồ. Hãy thử lại.',
   'item.notFound': 'Không tìm thấy món đồ.',
   'item.label.type': 'Loại',
   'item.label.color': 'Màu',

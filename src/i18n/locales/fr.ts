@@ -88,6 +88,7 @@ export const fr: Dict = {
   'capture.bg.useCutout': 'Utiliser le détourage',
   'capture.bg.keepOriginal': "Conserver l'original",
   'capture.bg.retry': 'Réessayer',
+  'capture.saveFailed': "Impossible d'enregistrer l'article. Réessayez.",
   'item.notFound': 'Article introuvable.',
   'item.label.type': 'Type',
   'item.label.color': 'Couleur',

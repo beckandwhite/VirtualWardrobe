@@ -87,6 +87,7 @@ export const it: Dict = {
   'capture.bg.useCutout': 'Usa ritaglio',
   'capture.bg.keepOriginal': 'Mantieni originale',
   'capture.bg.retry': 'Riprova',
+  'capture.saveFailed': 'Impossibile salvare il capo. Riprova.',
   'item.notFound': 'Capo non trovato.',
   'item.label.type': 'Tipo',
   'item.label.color': 'Colore',
