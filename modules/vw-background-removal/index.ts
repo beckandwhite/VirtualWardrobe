@@ -33,23 +33,27 @@ export const isAvailable: boolean = VwBackgroundRemoval != null;
  * or the platform is unsupported (iOS < 17 / Android < API 24), or no subject is
  * found, it resolves to `{ uri, removed: false }` with the original URI. It never
  * throws for these expected conditions.
+ *
+ * Unexpected native failures (decode, segmentation, Android model not yet
+ * downloaded, rendering, output write) reject with a coded error
+ * (`ERR_BG_REMOVAL_*`, generic message, no paths) and are re-thrown here (#238), so
+ * the caller can log them and keep the original image — they must not look like
+ * passthrough.
  */
 export async function removeBackgroundAsync(uri: string): Promise<RemoveBackgroundResult> {
   if (VwBackgroundRemoval == null) {
     return { uri, removed: false };
   }
 
-  try {
-    const result = await VwBackgroundRemoval.removeBackground(uri);
-    // Defensive: fall back to the original URI if the native side returned
-    // something unexpected.
-    if (result && typeof result.uri === 'string') {
-      return { uri: result.uri, removed: Boolean(result.removed) };
-    }
-    return { uri, removed: false };
-  } catch {
-    return { uri, removed: false };
+  // Rejections propagate to the caller (#238): src/capture/removeBackground.ts logs
+  // them and degrades to the original image.
+  const result = await VwBackgroundRemoval.removeBackground(uri);
+  // Defensive: fall back to the original URI if the native side returned
+  // something unexpected.
+  if (result && typeof result.uri === 'string') {
+    return { uri: result.uri, removed: Boolean(result.removed) };
   }
+  return { uri, removed: false };
 }
 
 export default {

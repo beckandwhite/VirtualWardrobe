@@ -32,9 +32,25 @@ const { uri, removed } = await removeBackgroundAsync(inputUri);
 
 `removeBackgroundAsync` **never throws** for expected conditions. When the native
 module is absent (Expo Go / not yet built), the platform is unsupported (iOS < 17,
-Android < 24), no subject is detected, or the Android model is not yet downloaded, it
-resolves to `{ uri, removed: false }` with the original URI. `isAvailable` reports
-whether the native module is linked into the current binary.
+Android < 24), or no subject is detected, it resolves to `{ uri, removed: false }`
+with the original URI. `isAvailable` reports whether the native module is linked into
+the current binary.
+
+Unexpected failures **reject** (#238) so they are distinguishable from passthrough.
+The native modules reject with a stable code and a generic message (no input URI,
+device path, or underlying error text):
+
+| Code | Meaning |
+| --- | --- |
+| `ERR_BG_REMOVAL_DECODE` | Input image could not be resolved/decoded |
+| `ERR_BG_REMOVAL_SEGMENTATION` | Vision / ML Kit segmentation failed (or an unclassified error) |
+| `ERR_BG_REMOVAL_MODEL_UNAVAILABLE` | Android only: ML Kit model not yet downloaded |
+| `ERR_BG_REMOVAL_RENDER` | iOS only: cutout mask/PNG could not be rendered |
+| `ERR_BG_REMOVAL_WRITE` | Cutout PNG could not be written |
+
+The bridge re-throws these; the app wrapper `src/capture/removeBackground.ts` logs a
+single `removeBackground` WARN to the structured log and keeps the original image, so
+capture never blocks.
 
 ## Security audit
 
@@ -62,17 +78,13 @@ no user-controlled network requests. Detail per acceptance criterion:
 
 ### AC2 — Error payloads returned to JS
 
-Every error path discards the caught error and resolves to the fallback
-`{ uri: <input>, removed: false }`:
+_Updated by #238:_ unexpected failures now reject instead of resolving the fallback,
+but the payload is still log-safe. Every native catch discards the caught error and
+rejects with a fixed code plus a fixed generic message (see the table above); Android
+passes no `cause`. Expected passthrough still resolves `{ uri: <input>, removed: false }`.
 
-- iOS `ios/.../VwBackgroundRemovalModule.swift`: the `catch { promise.resolve(fallback) }`
-  at the `removeBackground` bridge and the `return fallback` guards both drop the error.
-- Android `android/.../VwBackgroundRemovalModule.kt`: all three `catch (e: Throwable)`
-  blocks (bridge, ML Kit `Tasks.await`, and `Uri.parse`) ignore `e` and return the fallback.
-- JS `index.ts`: the `catch { return { uri, removed: false } }` swallows native rejections.
-
-Consequently no error payload contains a stack trace, an `error.message`, or a user
-identifier (no IDFA / `identifierForVendor` / UDID anywhere in the module). The only
+Consequently no error payload contains a stack trace, an underlying `error.message`, an
+input URI or device path, or a user identifier (no IDFA / `identifierForVendor` / UDID anywhere in the module). The only
 path in a fallback is the **original input URI**, which the caller already supplied —
 an echo, not a leak. The cache path the module *does* construct
 (`vw-bg-removed-<UUID>.png`) is produced and returned only on the **success** path, and
@@ -110,12 +122,16 @@ bridge contract without a device. It mocks `expo-modules-core` to exercise:
 | Passthrough result (`removed: false`) | `{ uri: input, removed: false }` |
 | Malformed result (no `uri` field, `null`) | falls back to original |
 | `removed` type coercion (truthy/falsy non-boolean) | coerced to `boolean` |
-| Native call rejects (Error or string) | `{ uri: input, removed: false }` |
+| Native call rejects (Error or string) | the rejection is re-thrown unchanged (#238) |
+
+`tests/capture/removeBackground.test.ts` covers the app wrapper: passthrough logs
+nothing, while a forced bridge rejection (each `ERR_BG_REMOVAL_*` code) logs exactly
+one `removeBackground` WARN and keeps the original URI.
 
 Run with:
 
 ```sh
-npx jest tests/capture/backgroundRemoval.test.ts
+npx jest tests/capture/backgroundRemoval.test.ts tests/capture/removeBackground.test.ts
 ```
 
 ### Manual — native iOS (device or Simulator)
@@ -157,7 +173,7 @@ npx expo run:android
 | Condition | How to reproduce | Expected |
 |---|---|---|
 | Success path (model cached) | Capture a photo of a person; model already downloaded | Cutout PNG; `removed: true` |
-| Model not yet downloaded | First run with no network access | Falls back to original; `removed: false` |
+| Model not yet downloaded | First run with no network access | Keeps original; one `removeBackground` WARN with `ERR_BG_REMOVAL_MODEL_UNAVAILABLE` |
 | No subject found | Capture landscape/text only image | Falls back to original; `removed: false` |
 | API < 24 | Run on an emulator with API 23 | Build-level minSdk blocks install; document the block |
 | Module missing | Run a bare managed-workflow build without the module linked | `isAvailable === false`; capture completes |
