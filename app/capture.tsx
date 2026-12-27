@@ -7,26 +7,20 @@ import {
   ScrollView,
   Platform,
 } from 'react-native';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { router } from 'expo-router';
 import {
   useCapture,
   processCaptureImage,
-  resolveReviewChoice,
   discardImage,
   type CaptureSource,
-  type CaptureResult,
   type CutoutReview,
   type ReviewChoice,
 } from '@/capture';
 import { FilePickerButton } from '@/capture/FilePickerButton';
-import { r } from '@/store';
+import { commitReview } from '@/capture/commitReview';
 import { useI18n } from '@/i18n/useI18n';
-import {
-  buildDraftFromCapture,
-  captureNextStep,
-  DRAFT_HINTS,
-} from '@/capture/draft';
+import { captureNextStep, DRAFT_HINTS } from '@/capture/draft';
 import { log } from '@/log';
 
 // M1-1 capture screen: a garment-type hint chip row + Photo/Camera actions.
@@ -50,6 +44,12 @@ export default function CaptureScreen() {
   const [hint, setHint] = useState('');
   const [review, setReview] = useState<Review | null>(null);
   const [processing, setProcessing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  // #267: one synchronous in-flight latch shared by finalize and retry, set
+  // before the first await, so concurrent review actions can never save twice or
+  // discard an image another action is still using.
+  const actionRef = useRef(false);
 
   // Run on-device background removal on a raw capture and enter the review step.
   const enterReview = async (rawUri: string, source: CaptureSource) => {
@@ -82,35 +82,40 @@ export default function CaptureScreen() {
     }
   };
 
-  // Commit the review: keep one image, destroy the other (D57.1), build the
-  // draft, insert, and navigate — the original M1-1 save behavior.
+  // Commit the review (#267): persist the chosen image first; only a successful
+  // insert discards the unchosen one (D57.1), clears the review and navigates.
+  // A failed save keeps the review (and both images) for a retry and shows a
+  // localized notice.
   const finalize = async (choice: ReviewChoice) => {
-    if (!review) return;
-    const { keptUri, discardUri } = resolveReviewChoice(review, choice);
-    if (discardUri) discardImage(discardUri);
-    const result: CaptureResult = { uri: keptUri, source: review.source };
-    const draft = buildDraftFromCapture(result, hint);
-    setReview(null);
-    if (!draft) return;
+    if (!review || actionRef.current) return;
+    actionRef.current = true;
+    setSaving(true);
     try {
-      // #115: insertItem returns a Result — only navigate on a successful insert;
-      // a failed insert is logged and the review stays for a retry.
-      const res = await r.insertItem(draft);
+      // Commit the source/hint captured for this review, not later UI values.
+      const res = await commitReview(review, choice, review.source, hint);
       if (!res.ok) {
         log.error('capture', 'save failed', res.error);
+        setSaveFailed(true);
         return;
       }
-      const next = captureNextStep(draft);
+      setSaveFailed(false);
+      setReview(null);
+      const next = captureNextStep(res.value);
       if (next.navigate) await router.replace(next.route);
     } catch (e) {
       log.error('capture', 'save failed', e);
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+      actionRef.current = false;
     }
   };
 
   // Re-run removal on the untouched original; drop the previous cutout so a
   // rejected attempt never orphans a file.
   const retry = async () => {
-    if (!review || processing) return;
+    if (!review || actionRef.current) return;
+    actionRef.current = true;
     setProcessing(true);
     try {
       const res = await processCaptureImage(review.rawUri);
@@ -124,8 +129,11 @@ export default function CaptureScreen() {
       setReview({ ...review, cutoutUri: res.uri, removed: res.removed });
     } finally {
       setProcessing(false);
+      actionRef.current = false;
     }
   };
+
+  const reviewBusy = processing || saving;
 
   if (review) {
     return (
@@ -138,6 +146,11 @@ export default function CaptureScreen() {
               ? t('capture.bg.removed')
               : t('capture.bg.failed')}
         </Text>
+        {saveFailed ? (
+          <Text style={styles.error} accessibilityRole="alert">
+            {t('capture.saveFailed')}
+          </Text>
+        ) : null}
 
         <View style={styles.preview}>
           <Image
@@ -152,7 +165,7 @@ export default function CaptureScreen() {
             <TouchableOpacity
               style={styles.action}
               activeOpacity={0.8}
-              disabled={processing}
+              disabled={reviewBusy}
               onPress={() => finalize('cutout')}
             >
               <Text style={styles.actionText}>{t('capture.bg.useCutout')}</Text>
@@ -161,7 +174,7 @@ export default function CaptureScreen() {
           <TouchableOpacity
             style={[styles.action, styles.actionSecondary]}
             activeOpacity={0.8}
-            disabled={processing}
+            disabled={reviewBusy}
             onPress={() => finalize('original')}
           >
             <Text style={styles.actionSecondaryText}>
@@ -172,7 +185,7 @@ export default function CaptureScreen() {
         <TouchableOpacity
           style={styles.retry}
           activeOpacity={0.7}
-          disabled={processing}
+          disabled={reviewBusy}
           onPress={retry}
         >
           <Text style={styles.retryText}>{t('capture.bg.retry')}</Text>
@@ -248,6 +261,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 28, fontWeight: '800', letterSpacing: -0.5 },
   body: { fontSize: 15, lineHeight: 22, color: '#4a4a4a' },
   status: { fontSize: 15, fontWeight: '600', color: '#4a4a4a' },
+  error: { fontSize: 15, fontWeight: '600', color: '#b00020' },
   preview: {
     marginTop: 8,
     borderRadius: 14,

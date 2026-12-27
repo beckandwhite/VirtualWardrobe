@@ -87,6 +87,7 @@ export const es: Dict = {
   'capture.bg.useCutout': 'Usar recorte',
   'capture.bg.keepOriginal': 'Conservar original',
   'capture.bg.retry': 'Reintentar',
+  'capture.saveFailed': 'No se pudo guardar la prenda. Inténtalo de nuevo.',
   'item.notFound': 'Prenda no encontrada.',
   'item.label.type': 'Tipo',
   'item.label.color': 'Color',

@@ -87,6 +87,7 @@ export const hu: Dict = {
   'capture.bg.useCutout': 'Kivágás használata',
   'capture.bg.keepOriginal': 'Eredeti megtartása',
   'capture.bg.retry': 'Újra',
+  'capture.saveFailed': 'Nem sikerült menteni a ruhadarabot. Próbáld újra.',
   'item.notFound': 'A darab nem található.',
   'item.label.type': 'Típus',
   'item.label.color': 'Szín',

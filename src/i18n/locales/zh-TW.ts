@@ -84,6 +84,7 @@ export const zhTW: Dict = {
   'capture.bg.useCutout': '使用去背圖',
   'capture.bg.keepOriginal': '保留原圖',
   'capture.bg.retry': '重試',
+  'capture.saveFailed': '無法儲存該單品，請重試。',
   'item.notFound': '找不到單品。',
   'item.label.type': '類型',
   'item.label.color': '顏色',
