@@ -23,10 +23,12 @@ either fixed or has a dated, rationale-bearing `auditIgnore` entry.
 ## How the gate works
 
 The CI step (`quality` job, "Audit deps: block untriaged high/critical") runs
-`npm audit --json` and, for every vulnerability of severity `high` or `critical`,
+`node scripts/audit-dependencies.mjs`, which spawns `npm audit --json` (argument
+array, no shell) and, for every vulnerability of severity `high` or `critical`,
 resolves its root advisory id from the report's `via` entries:
 
-- a `via` **object** carries the advisory `url` (e.g. `.../GHSA-mrhx-c7xc-m3w5`);
+- a `via` **object** carries the advisory `url` (e.g. `.../GHSA-mrhx-c7xc-m3w5`),
+  falling back to its numeric `source` id (`ghsa-source-<n>`);
 - a `via` **string** names another vulnerability node that is followed (a
   `visited` guard prevents cycles).
 
@@ -36,6 +38,29 @@ advisory is missing from that list fails the build. `--omit=dev` and `--ignore-g
 were considered but are not used: the surviving highs live in the **production**
 dependency chain (so `--omit=dev` does not exclude them), and `--ignore-ghsa` was
 removed in npm 7. `auditIgnore` is the maintained allowlist.
+
+### Fail-closed scan handling (#271)
+
+An unsuccessful scan is never treated as a clean one. The gate exits nonzero with
+an `audit gate: SCAN FAILURE` diagnostic — before any allowlist decision — when:
+
+- npm cannot be spawned, is terminated by a signal, exits without a status, or
+  exits with any status other than `0` or `1` (`1` is npm's "vulnerabilities
+  found" status and proceeds only with a valid report);
+- stdout is empty/whitespace, not JSON, not a JSON object, or carries an npm
+  `error` payload;
+- `auditReportVersion` is not `2`, `vulnerabilities` is not an object map, or
+  `metadata.vulnerabilities` lacks nonnegative integer `info`/`low`/`moderate`/
+  `high`/`critical`/`total` counts;
+- any vulnerability record has a missing/unknown `severity`, a missing/non-array
+  `via`, an advisory entry with neither a URL identity nor a numeric `source`, or
+  a `via` string that does not resolve to another record.
+
+A high/critical record whose `via` chain yields no root identity (e.g. empty, or
+a cycle with no advisory object) is reported as untriaged. Offline tests for every
+process, schema and policy case live in
+`tests/security/audit-dependencies.test.mjs` (`node --test`, run in CI before the
+live gate); they use a fake `npm` on `PATH` and never contact the registry.
 
 To add a new acceptance, append an entry to `auditIgnore` with a dated rationale
 and the GHSA id (see the schema and example in `package.json`); to re-triage an
