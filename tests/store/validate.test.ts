@@ -49,6 +49,29 @@ describe('M9 #122 · store input validation', () => {
       expect(validateItemName('line1\nline2\ttab')).toBe('line1\nline2\ttab');
     });
 
+    it('strips control chars before trimming so no leftover space remains (#227)', () => {
+      // clean() removes the NUL first, then trims — the space that hugged it is
+      // not left behind as leading whitespace.
+      expect(validateItemName('\u0000 hi ')).toBe('hi');
+      expect(validateItemName(' hi \u001f')).toBe('hi');
+    });
+
+    it('rejects control chars mixed with whitespace with the field-specific message (#227)', () => {
+      expect(() => validateItemName('\u0000 \u0007\t\n ')).toThrow(
+        '"item name" must not be empty after sanitisation',
+      );
+    });
+
+    it('leaves a name of exactly 100 chars untouched (cap no-op branch, #227)', () => {
+      const exact = 'n'.repeat(100);
+      expect(validateItemName(exact)).toBe(exact);
+    });
+
+    it('caps after cleaning, so stripped control chars do not count toward the limit (#227)', () => {
+      const out = validateItemName('\u0000'.repeat(20) + 'q'.repeat(100));
+      expect(out).toBe('q'.repeat(100));
+    });
+
     it('removes carriage return and other C0 controls', () => {
       // \r (U+000D) is a control char that is NOT tab/newline, so it is stripped.
       expect(validateItemName('a\rb\vc\f')).toBe('abc');
@@ -103,6 +126,15 @@ describe('M9 #122 · store input validation', () => {
       expect(() => validateTags(['ok', ''])).toThrow(ValidationError);
     });
 
+    it('validates each tag individually and preserves order (#227)', () => {
+      expect(validateTags(['  b ', 'a\u0000', 'c'])).toEqual(['b', 'a', 'c']);
+      // An empty tag mid-list is rejected rather than silently dropped.
+      expect(() => validateTags(['a', '', 'b'])).toThrow(
+        '"tag" must not be empty after sanitisation',
+      );
+      expect(validateTags([])).toEqual([]);
+    });
+
     it('maps a list without mutating the input', () => {
       const input = ['a', 'b'];
       const out = validateTags(input);
@@ -125,6 +157,13 @@ describe('M9 #122 · store input validation', () => {
       expect(validateSpecs('  100% cotton crew-neck.  ')).toBe('100% cotton crew-neck.');
       expect(validateSpecs('c'.repeat(700))).toHaveLength(500);
       expect(validateSpecs('a\u0000b')).toBe('ab');
+    });
+
+    it('returns short specs unchanged and an exactly-500-char spec untouched (#227)', () => {
+      expect(validateSpecs('Linen blend')).toBe('Linen blend');
+      const exact = 's'.repeat(500);
+      expect(validateSpecs(exact)).toBe(exact);
+      expect(validateSpecs('\u0000 ' + 'p'.repeat(600))).toBe('p'.repeat(500));
     });
   });
 });
