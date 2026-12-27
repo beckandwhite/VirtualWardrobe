@@ -141,22 +141,22 @@ describe('removeBackgroundAsync — malformed result from native', () => {
 
 // ─── module present — native rejection ──────────────────────────────────────
 
+// #238: unexpected native failures reject with a coded error and must propagate
+// so the app wrapper (src/capture/removeBackground.ts) can log them — they must
+// not be collapsed into the same shape as expected passthrough.
 describe('removeBackgroundAsync — native call rejects', () => {
-  it('resolves to original URI and removed: false instead of propagating the error', async () => {
-    const mock = jest.fn().mockRejectedValue(new Error('ML Kit error'));
-    const bridge = await loadBridge({ removeBackground: mock });
-    await expect(bridge.removeBackgroundAsync(INPUT_URI)).resolves.toEqual({
-      uri: INPUT_URI,
-      removed: false,
+  it('re-throws a coded native error instead of resolving to passthrough', async () => {
+    const err = Object.assign(new Error('Background removal failed: subject segmentation error'), {
+      code: 'ERR_BG_REMOVAL_SEGMENTATION',
     });
+    const mock = jest.fn().mockRejectedValue(err);
+    const bridge = await loadBridge({ removeBackground: mock });
+    await expect(bridge.removeBackgroundAsync(INPUT_URI)).rejects.toBe(err);
   });
 
-  it('handles a non-Error rejection (string) without throwing', async () => {
+  it('re-throws a non-Error rejection (string) unchanged', async () => {
     const mock = jest.fn().mockRejectedValue('model not available');
     const bridge = await loadBridge({ removeBackground: mock });
-    await expect(bridge.removeBackgroundAsync(INPUT_URI)).resolves.toEqual({
-      uri: INPUT_URI,
-      removed: false,
-    });
+    await expect(bridge.removeBackgroundAsync(INPUT_URI)).rejects.toBe('model not available');
   });
 });
