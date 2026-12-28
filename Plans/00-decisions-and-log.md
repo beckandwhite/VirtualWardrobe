@@ -1283,3 +1283,16 @@ and the skippable `e2e:web` all green.
   unusable* size (image missing/unreadable) hides the preview layer and leaves the exporter's existing
   body-only failed-load fallback in place, so the sample/failed-load policies and `e2e:web` save-share
   are unchanged.
+
+## 2026-12-28 — Branch protection is optional (#242)
+
+- **D64 — Branch protection and required status checks are not mandatory.** Owner decision for
+  this repo and every repo tracked in the sw_factory `repos.yml`. This supersedes the earlier #242
+  grilling note ("re-add protection once #228 is green and require all five CI jobs") and
+  reaffirms D58 (`main` protection intentionally removed). The merge gate is the CI-verifying
+  `.github/workflows/automerge.yml` (D59); explicitly requested manual merges may still bypass
+  failed checks, as D58 already accepts.
+- **Consequences:** #242 closed as not planned; #228 (Web smoke) no longer blocks it and stays
+  tracked on its own. No repository settings were changed. The DevOps audit must not re-file
+  missing branch protection (see #289): sw_factory `head-of-devops.md` and `worker-devops.md`
+  now forbid it, and onboarding docs mark it optional (beckandwhite/homelab#354).
